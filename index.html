@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dugout Dice</title>
+<style>
+:root{--bg:#f6f3ec;--fg:#1d2a22;--card:#fff;--ac:#2f6b45;--acf:#fff;--mut:#6b7a70;--bd:#d9d3c3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16201a;--fg:#ece9de;--card:#1f2c24;--ac:#6cc58b;--acf:#10261a;--mut:#9aa89f;--bd:#34443a}}
+:root[data-theme="dark"]{--bg:#16201a;--fg:#ece9de;--card:#1f2c24;--ac:#6cc58b;--acf:#10261a;--mut:#9aa89f;--bd:#34443a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;max-width:560px;margin:auto;padding:12px}
+h1{font-size:20px;margin:4px 0 10px}h2{font-size:15px;margin:0 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+select,input[type=text],button{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);min-width:0}
+button{background:var(--ac);color:var(--acf);border:0;font-weight:600}button.s{background:var(--bg);color:var(--fg);border:1px solid var(--bd);padding:6px 10px;font-weight:400}
+.big{font-size:18px;padding:14px;width:100%}.sc{display:flex;justify-content:space-between;font-size:28px;font-weight:700}
+.sc small{display:block;font-size:13px;font-weight:400;color:var(--mut)}
+.dice{font-size:22px;letter-spacing:.1em}.res{font-size:20px;font-weight:700;color:var(--ac)}
+img{max-width:100%;border-radius:8px;border:1px solid var(--bd)}.imgs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.log{font-size:14px;color:var(--mut);max-height:200px;overflow:auto}.log div{padding:3px 0;border-bottom:1px solid var(--bd)}
+.bs{display:flex;gap:6px}.bs button{flex:1}.on{outline:3px solid var(--fg)}
+.m{color:var(--mut);font-size:13px}
+.dice{display:flex;gap:10px;flex-wrap:wrap}.d{display:inline-block;min-width:64px;text-align:center;padding:10px 8px;border:2px solid var(--bd);border-radius:12px;background:var(--bg);font-size:22px;font-weight:700;letter-spacing:0}.d small{display:block;font-size:11px;font-weight:400;color:var(--mut)}
+.spin{animation:sp .5s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}.pop{animation:pp .35s ease-out}@keyframes pp{from{transform:scale(1.6);opacity:.3}}
+button:disabled{opacity:.5}.d.e{opacity:.35}.pr{font-weight:600;margin:10px 0 0}
+.bx{width:100%;border-collapse:collapse;font-size:14px;text-align:center}.bx td,.bx th{padding:5px 2px}.bx td:first-child,.bx th:first-child{text-align:left;font-weight:700;white-space:nowrap;padding-right:6px}.bx th{color:var(--mut);font-weight:400}.bx .t{font-weight:700;border-left:1px solid var(--bd)}.bxw{overflow-x:auto}.row.ctl>*{flex:0 0 auto}.dice.hide{display:none}
+.bowl{position:relative;height:170px;margin:12px auto 0;max-width:340px}.bowl>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.bowl .bf{z-index:3}
+.dc{position:absolute;bottom:18px;width:40px;height:40px;margin-left:-20px;z-index:2;color:var(--mut)}.dc svg{display:block;width:40px;height:40px}
+.rest{transform:rotate(var(--r));animation:land .4s ease-out}@keyframes land{from{transform:translateY(-40px) rotate(180deg)}}
+.tum{animation:tum .8s linear infinite}@keyframes tum{0%{transform:translateY(-120px) rotate(0)}28%{transform:translate(6px,0) rotate(210deg)}42%{transform:translate(-4px,-38px) rotate(330deg)}58%{transform:translate(4px,0) rotate(470deg)}72%{transform:translate(0,-14px) rotate(560deg)}86%{transform:translate(0,0) rotate(660deg)}100%{transform:translateY(-120px) rotate(720deg)}}
+.ghost{opacity:.4}.phc{display:grid;place-content:center;text-align:center;min-height:190px;padding:8px;border:2px dashed var(--bd);border-radius:8px;line-height:1.5}.cap{display:flex;justify-content:center;gap:14px;font-size:13px;color:var(--mut);margin-top:4px}.cap b{color:var(--fg);font-size:15px}.pl>div{min-width:140px}.pl b{font-size:16px}
+.cardface svg{width:100%;height:auto;display:block;border-radius:8px;cursor:zoom-in}
+</style></head><body>
+<h1>⚾ Dugout Dice</h1>
+<div id="app"><div class="c m">Loading…</div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+window.claude={use:async n=>{
+ if(n==='user'){let u=localStorage.getItem('dd_uid');if(!u){u='u'+Math.random().toString(36).slice(2,10);localStorage.setItem('dd_uid',u)}return{id:async()=>u}}
+ if(n!=='db')return null;
+ if(!window.FIREBASE_CONFIG||/^PASTE/.test(window.FIREBASE_CONFIG.apiKey||''))throw new Error('Firebase is not set up yet');
+ firebase.initializeApp(window.FIREBASE_CONFIG);const fs=firebase.firestore();fs.settings({ignoreUndefinedProperties:true,experimentalAutoDetectLongPolling:true});
+ const cards=await (await fetch('cards.json')).json();
+ const snap=()=>({docs:Object.entries(cards).map(([id,d])=>({id,data:()=>d}))});
+ return{doc:p=>fs.doc(p),collection:()=>({onSnapshot:cb=>setTimeout(()=>cb(snap()),0),doc:()=>({set:async()=>{}})})}}};
+</script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEF={inning:1,top:true,outs:0,away:0,home:0,bases:[null,null,null],batter:'',pitcher:'',last:null,log:[],awayName:'Away',homeName:'Home',awayId:'',homeId:''};
+let db,assets,sample,G=null,cards={},status='',myId='';
+const sv=()=>db.doc('game/state').set(G);
+const rd=()=>1+Math.floor(Math.random()*6);
+
+// ---- result meaning ----
+const GL=[[/wild ?pitch|balk/i,'WP','Wild pitch or balk — runners advance one base'],[/1 base error/i,'E1','Error — batter reaches first'],[/2 base error/i,'E2','Error — batter reaches second'],[/3 base error/i,'E3','Error — batter reaches third'],[/\bHR\b|home ?run/i,'HR','Home run!'],[/\bK\b|strike ?out|\bSO\b/i,'K','Strikeout'],[/\bBB\b|walk/i,'BB','Walk — runners forced up'],
+[/\bHBP\b/i,'BB','Hit by pitch — runners forced up'],[/triple|\b3B\b/i,'3B','Triple'],[/double|\b2B\b/i,'2B','Double'],
+[/single|\b1B\b|\bsi\b/i,'1B','Single'],[/\bgb\b|ground/i,'OUT','Groundout (check for double play / runner advance)'],
+[/\bfly|\bfb\b|flyout/i,'OUT','Fly out (runner on 3rd may tag up)'],[/\blo\b|line/i,'OUT','Lineout'],[/pop|foul/i,'OUT','Popout / foul out']];
+function parseSegs(t){const parts=String(t||'').split(/,\s*/);if(parts.length<2)return[];const segs=[];
+ for(const p of parts){let m=p.match(/^(.*?)\s+(\d{1,2})(?:\s*[-\u2013]\s*(\d{1,2}))?$/);
+  if(m){const a=+m[2],b=m[3]?+m[3]:a;if(a>=1&&b<=20&&b>=a)segs.push([a,b,m[1].trim()]);continue}
+  m=p.match(/^(\d{1,2})(?:\s*[-\u2013]\s*(\d{1,2}))?\s+(.*)$/);
+  if(m){const a=+m[1],b=m[2]?+m[2]:a;if(a>=1&&b<=20&&b>=a)segs.push([a,b,m[3].trim()])}}
+ return segs.length>=2?segs:[]}
+function pickSeg(t,d20){const s=parseSegs(t);if(!s.length)return t;const h=s.find(x=>d20>=x[0]&&d20<=x[1]);return h?h[2]:s[s.length-1][2]}
+function meaning0(raw,d20){const t=pickSeg(raw||'',d20);const s=t.replace(/\([^)]*\)/g,'');for(const [re,k,d] of GL)if(re.test(k==='OUT'?t:s))return{k,t,d};return{k:null,t,d:'Unrecognized — apply manually with the controls'}}
+
+// ---- game logic ----
+function meaning(raw,d20){const m=meaning0(raw,d20);if(m.k!=='OUT')return m;const t=m.t,L=(t.match(/([ABC])\s*$/)||[])[1];
+ if(/into as many outs/i.test(t))return{...m,k:'LO',d:'Lineout \u2014 as many outs as there are runners'};
+ if(L&&/ground|\bgb\b/i.test(t))return{...m,k:'G'+L,d:{A:'Ground ball A \u2014 double play if a runner is on first',B:'Ground ball B \u2014 fielder\u2019s choice if a runner is on first',C:'Ground ball C \u2014 out at first, runners advance'}[L]};
+ if(L&&/fly|\bfb\b/i.test(t))return{...m,k:'Y'+L,d:{A:'Fly ball A (deep) \u2014 runners tag up and advance',B:'Fly ball B \u2014 runner on third scores',C:'Fly ball C (shallow) \u2014 runners hold'}[L]};
+ return m}
+function effOut(k){const b=G.bases,o=G.outs;if(!['GA','GB','GC','YA','YB','YC','LO'].includes(k))return k;
+ if(!b.some(Boolean)||o>=2)return 'OUT';
+ return {GA:b[0]?'DP':'OUT',GB:b[0]?'FC':'OUT',GC:'ADV',YA:'ADV',YB:b[2]?'SF':'OUT',YC:'OUT',LO:'LO'}[k]}
+function applyRes(k,nm){let b=[...G.bases],r=0;SC=[];
+ if(k==='BB'){if(b[0]){if(b[1]){if(b[2]){r++;SC.push(b[2])}b[2]=b[1]}b[1]=b[0]}b[0]=nm}
+ else if(k==='WP'){if(b[2]){r++;SC.push(b[2])}b=[null,b[0],b[1]]}
+ else if(k==='HR'){r=1+b.filter(Boolean).length;SC=[...b.filter(Boolean),nm];b=[null,null,null]}
+ else if(['1B','2B','3B','E1','E2','E3'].includes(k)){const n=+k.replace(/\D/g,''),nb=[null,null,null];b.forEach((x,i)=>{if(x){if(i+n>=3){r++;SC.push(x)}else nb[i+n]=x}});nb[n-1]=nm;b=nb}
+ else if(k==='K'||k==='OUT')G.outs++;
+ G.bases=b;G.top?G.away+=r:G.home+=r;
+ if(G.outs>=3)flip();return r}
+function flip(){G.outs=0;G.bases=[null,null,null];if(G.top)G.top=false;else{G.top=true;G.inning++}}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let busy=false;
+const need20=t=>parseSegs(t).length>=2;
+const canRoll=()=>{const o=G.top?G.awayId:G.homeId;return !o||o===myId};
+function claim(s){const o=s==='away'?'awayId':'homeId',x=s==='away'?'homeId':'awayId';G[o]=myId;if(G[x]===myId)G[x]='';sv()}
+async function finish(d){const L=G.last;const m=L.raw?meaning(L.raw,d??10):{k:null,t:'(no card data)',d:'No data for that cell — check the card image'};
+ const pre=`${G.top?'▲':'▼'}${G.inning}`;if(!L.raw){G.last={...L,t:'(no card data)',d:'Enter the result yourself — this card has no data yet.',runs:0,done:true,spin:[],k:null};G.fix=true;await sv();return}
+ const inn=G.inning,tp=G.top,sn=snap();const A0=m.k?applyAny(m.k,G.batter):{r:0,k:null},r=A0.r,ek=A0.k;rec(ek,r,inn,tp);if(ek){track();if(ek!=='WP')adv(tp?'a':'h')}
+ G.tag=null;if((m.k==='YB'||m.k==='YC')&&sn.outs<2){const pb=sn.bases,li=pb[2]?2:pb[1]?1:-1;if(li>=1&&G.top===tp&&G.inning===inn&&G.bases[li]===pb[li])G.tag={id:pb[li],li,b:sn.batter}}
+ const EFT={DP:'double play',FC:'fielder\u2019s choice',ADV:'runners advance',SF:'sacrifice fly',LO:'as many outs as possible'};if(['GA','GB','GC','YA','YB','YC','LO'].includes(m.k)&&EFT[ek])m.d=m.d+' \u2192 '+EFT[ek];
+ G.last={...L,t:m.t,d:m.d,runs:r,done:true,spin:[],k:m.k,rp:false};
+ G.log=[`${pre} ${L.b} vs ${L.p}: ${m.t||'?'}${r?` (${r} run${r>1?'s':''})`:''}`,...G.log].slice(0,40);G.hist=[...(G.hist||[]),sn].slice(-6);await sv()}
+async function roll(){
+ const L0=G.last;if(busy||!canRoll()||L0?.spin?.length)return;const st=L0&&!L0.done?L0.stage:0;busy=true;
+ try{
+ if(st===0){const b=cards[G.batter],p=cards[G.pitcher];if(!b||!p){status='Pick a batter and a pitcher first.';render();return}
+  G.last={stage:0,spin:['w'],b:b.name,p:p.name,done:false};await sv();await sleep(1200);
+  G.last={...G.last,w:rd(),stage:1,spin:[]};await sv()}
+ else if(st===1){G.last={...L0,spin:['a','c']};await sv();await sleep(1200);
+  const a=rd(),c=rd(),row=a+c,useB=L0.w<=3,col=useB?L0.w:L0.w-3,card=cards[useB?G.batter:G.pitcher];
+  const raw=card?.cols?.[col]?.[row]??null,n=need20(raw);
+  G.last={...L0,a,c,row,col,raw,card:useB?'batter':'pitcher',who:card?.name,need20:n,stage:2,spin:[]};await sv();
+  if(!n){await sleep(1000);await finish(null)}}
+ else{G.last={...L0,spin:['d20']};await sv();await sleep(1200);
+  const d=1+Math.floor(Math.random()*20);G.last={...G.last,d20:d,spin:[]};await sv();await sleep(1000);await finish(d)}
+ }finally{busy=false}}
+async function addCard(f){
+ const name=$('#cn').value.trim(),type=$('#ct').value,team=$('#cteam').value.trim();
+ if(!f||!name){status='Choose a photo and enter a name.';render();return}
+ status='Uploading…';render();
+ try{const up=await assets.upload(f);let cols=null;
+  if(sample){status='Claude is reading the card…';render();
+   try{const j=await sample.json(`This image is a Strat-O-Matic baseball ${type} card. Return ONLY JSON: {"cols":{"1":{"2":"...","3":"...",...,"12":"..."},"2":{...},"3":{...}}}. Columns 1-3 are the three result columns; keys 2-12 are the dice-sum rows (for a pitcher card use its columns as labelled 1-3 left to right). Each value is the exact result text on the card for that cell, including any d20 split like "1-8 single, 9-20 flyout(cf)". Use "" if unreadable.`,{images:[f]});cols=j.cols||null}catch(e){status='Saved image, but could not read card data ('+(e.code||'error')+').'}}
+  const ex=Object.entries(cards).find(([,c])=>c.ph&&c.type===type&&String(c.name).toLowerCase()===name.toLowerCase()&&(!team||c.team===team));
+  await db.collection('cards').doc(ex?ex[0]:'c'+Date.now()).set({...(ex?ex[1]:{}),name:ex?ex[1].name:name,type,team:ex?ex[1].team:team,img:'/_blob/'+up.id,cols,ph:false});
+  status=cols?'Card added and read ✓':status||'Card image saved (no data).'}catch(e){status='Upload failed: '+(e.message||e.code)}
+ render()}
+async function setF(k,v){G[k]=v;await sv()}
+const adj=(k,d)=>{G[k]=Math.max(0,G[k]+d);sv()};
+const tb=i=>{G.bases=G.bases.map((x,j)=>j===i?(x?null:'runner'):x);sv()};
+const SNAP=['inning','top','outs','away','home','bases','ln','H','E','st','log','bo','batter','pitcher','wc','ll','tag'];
+function snap(){const o={};SNAP.forEach(k=>{o[k]=G[k]===undefined?null:structuredClone(G[k])});return o}
+function undo(){if(busy||G.last?.spin?.length)return;
+ if(G.last&&!G.last.done){G.last=null;sv();return}
+ const h=G.hist||[];if(!h.length)return;const o=h[h.length-1];SNAP.forEach(k=>{G[k]=o[k]});G.hist=h.slice(0,-1);G.last=null;G.fix=!o.ev;sv()}
+function applyAny(k,nm){
+ k=effOut(k);
+ if(['K','OUT','1B','2B','3B','HR','BB','E1','E2','E3','WP'].includes(k))return{r:applyRes(k,nm),k};
+ let b=[...G.bases],r=0,o=1;SC=[];const old=[...b];
+ if((k==='DP'||k==='FC')&&!old[0])k='OUT';if(k==='SF'&&!old[2])k='OUT';
+ if(k==='OUT')return{r:applyRes('OUT',nm),k};
+ if(k==='LO'){const n=old.filter(Boolean).length;OA=Math.min(1+n,3-G.outs);SC=[];G.outs=Math.min(3,G.outs+1+n);if(G.outs>=3)flip();else G.bases=[null,null,null];return{r:0,k}}
+ if(k==='DP')o=2;const end=G.outs+o>=3;
+ if(k==='SF'){if(old[2]){r++;SC.push(old[2]);b[2]=null}}
+ else if(k==='ADV'){if(old[2]){r++;SC.push(old[2])}b=[null,old[0],old[1]]}
+ else if(k==='DP'){if(old[2]){r++;SC.push(old[2])}b=[null,null,old[1]]}
+ else if(k==='FC'){b=[nm,null,old[1]];if(old[2]){r++;SC.push(old[2])}}
+ if(end){r=0;SC=[]}G.outs+=o;G.bases=b;G.top?G.away+=r:G.home+=r;if(G.outs>=3)flip();return{r,k}}
+function redoOut(k,l){const h=G.hist||[];if(h.length){const o=h[h.length-1];SNAP.forEach(x=>{G[x]=o[x]});G.hist=h.slice(0,-1)}G.fix=true;manual(k,l)}
+function rpPanel(){const B=[['ADV','Runners advance'],['SF','Sac fly'],['DP','Double play'],['FC','Fielder’s choice']];
+ return `<div class="c" style="border:2px solid var(--ac)"><h2>Runners on base</h2><div class="m" style="margin-bottom:8px">Did anything else happen on that out?</div><div class="row">${B.map(([k,l])=>`<button onclick="redoOut('${k}','${l}')">${l}</button>`).join('')}</div><button class="s" style="margin-top:8px" onclick="G.last={...G.last,rp:false};sv()">No — runners hold</button></div>`}
+async function manual(k,l){if(!G.fix)return;const b=cards[G.batter],p=cards[G.pitcher];if(!b||!p){status='Pick a batter and a pitcher first.';render();return}
+ const sn=snap(),pre=`${G.top?'▲':'▼'}${G.inning}`,inn=G.inning,tp=G.top,A=applyAny(k,G.batter),r=A.r;rec(A.k,r,inn,tp);track();adv(tp?'a':'h');if(A.k!==k)l='Out';
+ G.fix=false;G.last={manual:true,done:true,stage:3,spin:[],t:l,d:'Entered manually',runs:r,b:b.name,p:p.name};
+ G.log=[`${pre} ${b.name} vs ${p.name}: ${l} (entered)${r?` (${r} run${r>1?'s':''})`:''}`,...G.log].slice(0,40);G.hist=[...(G.hist||[]),sn].slice(-6);await sv()}
+function fixPanel(){const b=cards[G.batter]?.name||'Batter',p=cards[G.pitcher]?.name||'Pitcher';
+ const B=[['1B','Single'],['2B','Double'],['3B','Triple'],['HR','Home run'],['BB','Walk'],['K','Strikeout'],['OUT','Out'],['ADV','Out, runners advance'],['SF','Sac fly'],['DP','Double play'],['FC','Fielder’s choice']];
+ return `<div class="c" style="border:2px solid var(--ac)"><h2>What was the right result?</h2><div class="m" style="margin-bottom:8px">${esc(b)} vs ${esc(p)} — ${G.last?.t==='(no card data)'?'there’s no card data for this roll.':'the last play was undone.'} Tap the correct result:</div><div class="row">${B.map(([k,l])=>`<button onclick="manual('${k}','${l}')">${l}</button>`).join('')}</div><button class="s" style="margin-top:8px" onclick="G.fix=false;sv()">Skip — I’ll re-roll instead</button></div>`}
+const POS=['','C','1B','2B','3B','SS','LF','CF','RF','DH','OF','INF'];
+const teams=()=>[...new Set(Object.values(cards).map(c=>c.team).filter(Boolean))].sort();
+const roster=(t,ty)=>Object.entries(cards).filter(([,c])=>c.team===t&&c.type===ty).sort((x,y)=>String(x[1].name).localeCompare(String(y[1].name)));
+const side=()=>G.top?'a':'h',fside=()=>G.top?'h':'a',tm=s=>s==='a'?G.awayName:G.homeName,blank=()=>Array.from({length:9},()=>({id:'',pos:''}));
+function syncMatchup(){const b=side(),f=fside();G.batter=G.lineup?.[b]?.[G.bo?.[b]||0]?.id||'';G.pitcher=G.pit?.[f]||''}
+function adv(s){G.bo={...(G.bo||{a:0,h:0}),[s]:((G.bo?.[s]||0)+1)%9};syncMatchup()}
+function setTeam(s,n){G[s==='a'?'awayName':'homeName']=n||(s==='a'?'Away':'Home');G.lineup={...(G.lineup||{}),[s]:blank()};G.pit={...(G.pit||{}),[s]:''};sv()}
+function setSlot(s,i,f,v){const L=[...(G.lineup?.[s]||blank())];L[i]={...L[i],[f]:v};G.lineup={...(G.lineup||{}),[s]:L};sv()}
+function setSP(s,v){G.pit={...(G.pit||{}),[s]:v};sv()}
+function cardScore(c){const V={HR:4,'3B':3,'2B':2,'1B':1,BB:.7,K:-.1,E1:.5,E2:.7,E3:.9};let s=0;
+ for(const k of ['1','2','3'])for(let r=2;r<=12;r++){const t=c.cols?.[k]?.[r];if(!t)continue;const p=(6-Math.abs(r-7))/108,sg=parseSegs(t),arr=sg.length?sg:[[1,20,t]];
+  for(const [a,b,x] of arr)s+=p*((b-a+1)/20)*(V[meaning(x,a).k]||0)}return s}
+function autoFill(s){const t=tm(s),all=roster(t,'batter').map(([id,c])=>({id,c,sc:cardScore(c),ps:String(c.pos||'').split('/')})),fl=all.filter(x=>x.c.lu).sort((a,b)=>(a.c.ord||0)-(b.c.ord||0));let L;
+ if(fl.length>=9)L=fl.slice(0,9).map(x=>({id:x.id,pos:x.c.pos||''}));
+ else{const used=new Set(),pk=[],byS=(a,b)=>b.sc-a.sc;
+  for(const p of ['C','SS','CF','2B','3B','RF','LF','1B']){const c=all.filter(x=>!used.has(x.id)&&x.ps.includes(p)).sort(byS)[0]||all.filter(x=>!used.has(x.id)).sort(byS)[0];if(c){used.add(c.id);pk.push({id:c.id,pos:p,sc:c.sc})}}
+  const d=all.filter(x=>!used.has(x.id)).sort(byS)[0];if(d)pk.push({id:d.id,pos:'DH',sc:d.sc});
+  L=pk.sort((a,b)=>b.sc-a.sc).map(({id,pos})=>({id,pos}))}
+ while(L.length<9)L.push({id:'',pos:''});
+ const ps=roster(t,'pitcher').map(([id,c])=>({id,c,sc:cardScore(c)})).sort((a,b)=>(a.c.role==='SP'?0:1)-(b.c.role==='SP'?0:1)||a.sc-b.sc);
+ G.lineup={...(G.lineup||{}),[s]:L};if(ps[0])G.pit={...(G.pit||{}),[s]:ps[0].id};sv()}
+function startGame(){for(const s of ['a','h']){const ids=(G.lineup?.[s]||[]).map(e=>e.id);
+  if(ids.length!==9||ids.some(x=>!x)||new Set(ids).size!==9){status=`${tm(s)}: fill all 9 batting spots with different players.`;render();return}
+  if(!G.pit?.[s]){status=`${tm(s)}: choose a starting pitcher.`;render();return}}
+ Object.assign(G,{pl:{a:[G.pit.a],h:[G.pit.h]},ent:{},wc:null,ll:'',sp:{...G.pit},lu:structuredClone(G.lineup),used:['a','h'].flatMap(s=>[...G.lineup[s].map(e=>e.id),G.pit[s]]),phase:'play',bo:{a:0,h:0},inning:1,top:true,outs:0,away:0,home:0,bases:[null,null,null],log:[],last:null,ln:null,H:null,E:null,st:null,hist:[],fix:false});status='';syncMatchup();sv()}
+function wrapT(t,n){const L=[];let c='';for(const w of String(t).split(' ')){if(c&&(c+' '+w).length>n){L.push(c);c=w}else c=c?c+' '+w:w}if(c)L.push(c);return L}
+function cardSvg(c){const lab=c.type==='pitcher'?['4','5','6']:['1','2','3'],x0=14,cw=97,lh=9.6,E=esc;
+ const cellL=t=>String(t||'').split(/,\s*/).flatMap(p=>wrapT(p,17));let y=92;const rows=[];
+ for(let r=2;r<=12;r++){const cs=['1','2','3'].map(k=>cellL(c.cols?.[k]?.[r])),n=Math.max(1,...cs.map(x=>x.length)),h=Math.max(20,n*lh+8);rows.push([r,cs,y,h]);y+=h}
+ const H=Math.round(y+10),role=c.type==='pitcher'?(c.role==='RP'?'pitcher \u00b7 relief':'pitcher \u00b7 starter'):(c.pos||'');
+ let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 ${H}" font-family="Helvetica,Arial,sans-serif"><rect x="1" y="1" width="318" height="${H-2}" rx="7" fill="#fffdf6" stroke="#222" stroke-width="2"/><text x="14" y="28" font-size="16" font-weight="700" fill="#111">${E(String(c.name).toUpperCase())}</text><text x="306" y="26" font-size="10" text-anchor="end" fill="#333">${E(role)}</text><text x="14" y="54" font-size="11" font-weight="700" fill="#333">${E(String(c.team||'').toUpperCase())}</text>`;
+ lab.forEach((l,i)=>{s+=`<rect x="${x0+i*cw}" y="68" width="${cw}" height="22" fill="#e3ddcc" stroke="#222"/><text x="${x0+i*cw+cw/2}" y="84" font-size="13" font-weight="700" text-anchor="middle" fill="#111">${l}</text>`});
+ rows.forEach(([r,cs,y0,h],ri)=>{s+=`<rect x="${x0}" y="${y0}" width="${cw*3}" height="${h}" fill="${ri%2?'#f6f1e2':'#fffdf6'}"/>`;
+  cs.forEach((L,i)=>L.forEach((ln,j)=>{s+=`<text x="${x0+i*cw+4+(j?10:0)}" y="${y0+11+j*lh}" font-size="7.8" fill="#111">${j?'':`<tspan font-weight="700">${r}-</tspan> `}${E(ln)}</text>`}))});
+ for(let i=0;i<=3;i++)s+=`<line x1="${x0+i*cw}" y1="68" x2="${x0+i*cw}" y2="${y}" stroke="#222" stroke-width="1.5"/>`;
+ return s+`<line x1="${x0}" y1="${y}" x2="${x0+cw*3}" y2="${y}" stroke="#222" stroke-width="1.5"/></svg>`}
+function zoomCard(id){const c=cards[id];if(!c)return;const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;background:#000c;z-index:50;overflow:auto;padding:12px';o.onclick=()=>o.remove();o.innerHTML=`<div style="max-width:440px;margin:auto">${cardSvg(c)}</div>`;document.body.appendChild(o)}
+const cimg=(c,id)=>c?(c.cols?`<div class="cardface" onclick="zoomCard('${esc(id)}')">${cardSvg(c)}</div>`:`<div class="phc"><b>${esc(c.name)}</b><span>${esc(c.team||'')}</span><span class="m">no card data</span></div>`):'';
+function importCard(){return `<div class="c"><h2>Import roster (placeholders)</h2><div class="m">Type a team name on its own line, then one player per line as “Name, B” or “Name, P” (B = batter, P = pitcher). Upload each real card later with the same name and it fills in the placeholder.</div><textarea id="imp" rows="8" style="width:100%;box-sizing:border-box;margin-top:8px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg)" placeholder="Harbor Hawks&#10;Dutch Malone, B&#10;Ace Harlan, P"></textarea><button class="big" style="margin-top:8px" onclick="importRoster()">Import players</button><div class="m" style="margin-top:6px">${esc(status)}</div></div>`}
+async function importRoster(){const t=document.getElementById('imp')?.value||'';let team='',n=0,sk2=0,i=0;
+ for(const raw of t.split('\n')){const ln=raw.trim();if(!ln)continue;const m=ln.match(/^(.*?)[,;\t]\s*([A-Za-z]+)\s*$/);
+  if(!m){team=ln.replace(/:$/,'');continue}
+  const ty=/^p/i.test(m[2])?'pitcher':/^(b|h)/i.test(m[2])?'batter':'',name=m[1].trim();
+  if(!team||!ty||!name||Object.values(cards).some(c=>c.name===name&&c.team===team&&c.type===ty)){sk2++;continue}
+  await db.collection('cards').doc('ph'+Date.now().toString(36)+(i++)).set({name,team,type:ty,img:'',cols:null,ph:true});n++}
+ status=`Imported ${n} placeholder${n===1?'':'s'}${sk2?`, skipped ${sk2}`:''}.`;render()}
+function addCardCard(){return `<div class="c"><h2>Add a card</h2><div class="row"><input id="cn" type="text" placeholder="Player name"><input id="cteam" type="text" placeholder="Team" list="tl"></div><datalist id="tl">${teams().map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
+ <div class="row" style="margin-top:8px"><select id="ct"><option value="batter">Batter card</option><option value="pitcher">Pitcher card</option></select><input id="cf" type="file" accept="image/*"></div>
+ <button class="big" style="margin-top:8px" onclick="addCard($('#cf').files[0])">Upload card</button><div class="m" style="margin-top:6px">${esc(status)}</div></div>`}
+function setupView(){const T=teams();
+ const blk=s=>{const nm=tm(s),bt=roster(nm,'batter'),pt=roster(nm,'pitcher'),L=G.lineup?.[s]||[],used=new Set(L.map(x=>x?.id));
+  const rows=Array.from({length:9},(_,i)=>{const e=L[i]||{id:'',pos:''};
+   return `<div class="row" style="margin-top:6px"><span style="flex:0 0 22px">${i+1}</span><select onchange="setSlot('${s}',${i},'id',this.value)"><option value="">— batter —</option>${bt.map(([id,c])=>`<option value="${esc(id)}"${id===e.id?' selected':''}${used.has(id)&&id!==e.id?' disabled':''}>${esc(c.name)}${c.ph?' (no card)':''}</option>`).join('')}</select><select style="flex:0 0 74px" onchange="setSlot('${s}',${i},'pos',this.value)">${POS.map(p=>`<option${p===e.pos?' selected':''}>${p}</option>`).join('')}</select></div>`}).join('');
+  return `<div class="c"><h2>${s==='a'?'Away':'Home'} team</h2><select style="width:100%" onchange="setTeam('${s}',this.value)"><option value="">— choose team —</option>${T.map(t=>`<option${t===nm?' selected':''}>${esc(t)}</option>`).join('')}</select>
+  ${bt.length||pt.length?`<div class="m" style="margin-top:8px">Batting order</div>${rows}<div class="row" style="margin-top:8px"><span style="flex:0 0 22px">SP</span><select onchange="setSP('${s}',this.value)"><option value="">— starting pitcher —</option>${pt.map(([id,c])=>`<option value="${esc(id)}"${id===G.pit?.[s]?' selected':''}>${esc(c.name)}${c.ph?' (no card)':''}</option>`).join('')}</select></div><button class="s" style="margin-top:8px" onclick="autoFill('${s}')">Auto-fill from roster</button>`:'<div class="m" style="margin-top:8px">Pick a team to set its lineup.</div>'}</div>`};
+ return `<div class="c"><h2>Game setup</h2><div class="m">Pick each team, set the batting order and starting pitcher, then start. Cards belong to a team by the Team name on the card.</div><div class="row" style="margin-top:8px"><button class="s" onclick="claim('away')">${G.awayId&&G.awayId===myId?'✓ ':''}I’m ${esc(G.awayName)}</button><button class="s" onclick="claim('home')">${G.homeId&&G.homeId===myId?'✓ ':''}I’m ${esc(G.homeName)}</button></div></div>${blk('a')}${blk('h')}<div class="c"><button class="big" onclick="startGame()">⚾ Start game</button><div class="m" style="margin-top:6px">${esc(status)}</div></div>`}
+function doSub(kind){const v=id=>document.getElementById(id)?.value,b=side(),f=fside();
+ if(G.last&&!G.last.done){status='Finish or undo the current at-bat first.';render();return}
+ let t='';
+ if(kind==='ph'||kind==='dr'){const s=kind==='ph'?b:f,i=+v(kind+'-slot'),n=v(kind+'-new'),o=G.lineup[s][i];if(!n||!o)return;
+  const L=[...G.lineup[s]];L[i]={id:n,pos:(kind==='dr'&&v('dr-pos'))||o.pos};G.lineup={...G.lineup,[s]:L};
+  G.used=[...(G.used||[]),n];t=`${kind==='ph'?'Pinch hitter':'Defensive sub'}: ${cards[n].name} for ${cards[o.id]?.name} (${tm(s)})`}
+ else if(kind==='pr'){const i=+v('pr-base'),n=v('pr-new'),old=G.bases[i];if(!n||old==null)return;
+  const L=[...G.lineup[b]],k=L.findIndex(e=>e.id===old);if(k>=0)L[k]={...L[k],id:n};
+  G.lineup={...G.lineup,[b]:L};G.used=[...(G.used||[]),n];G.bases=G.bases.map((x,j)=>j===i?n:x);t=`Pinch runner: ${cards[n].name} for ${cards[old]?.name||old} (${tm(b)})`}
+ else{const n=v('rp-new');if(!n)return;G.used=[...(G.used||[]),n];G.pl={...G.pl,[f]:[...(G.pl?.[f]||[]),n]};G.ent={...G.ent,[n]:f==='a'?G.away-G.home:G.home-G.away};t=`Pitching change: ${cards[n].name} replaces ${cards[G.pit[f]]?.name} (${tm(f)})`;G.pit={...G.pit,[f]:n}}
+ status='';G.log=[t,...G.log].slice(0,40);syncMatchup();sv()}
+function subPanel(){const b=side(),f=fside(),bt=esc(tm(b)),ft=esc(tm(f)),Lb=G.lineup?.[b]||[],Lf=G.lineup?.[f]||[];
+ const bench=s=>{const u=new Set([...(G.used||[]),...(G.lineup?.[s]||[]).map(e=>e.id)]);return roster(tm(s),'batter').filter(([id])=>!u.has(id)).map(([id,c])=>`<option value="${esc(id)}">${esc(c.name)}</option>`).join('')||'<option value="">(no bench players)</option>'};
+ const slots=(L,sel)=>L.map((e,i)=>`<option value="${i}"${i===sel?' selected':''}>${i+1}. ${esc(cards[e.id]?.name||'?')}${e.pos?' ('+esc(e.pos)+')':''}</option>`).join('');
+ const bases=G.bases.map((n,i)=>n?`<option value="${i}">${['1st','2nd','3rd'][i]} — ${esc(String(cards[n]?.name||n).split(' ').pop())}</option>`:'').join('')||'<option value="">(no runners)</option>';
+ const pit=roster(tm(f),'pitcher').filter(([id])=>!(G.used||[]).includes(id)&&id!==G.pit?.[f]).map(([id,c])=>`<option value="${esc(id)}">${esc(c.name)}</option>`).join('')||'<option value="">(no other pitchers)</option>';
+ const R=t=>`<div class="m" style="margin:10px 0 4px">${t}</div>`;
+ return `<div class="c"><h2>Substitutions</h2>${R('Pinch hit — '+bt+' (batting)')}<div class="row"><select id="ph-slot">${slots(Lb,G.bo?.[b]||0)}</select><select id="ph-new">${bench(b)}</select><button onclick="doSub('ph')">Pinch hit</button></div>
+ ${R('Pinch run — '+bt)}<div class="row"><select id="pr-base">${bases}</select><select id="pr-new">${bench(b)}</select><button onclick="doSub('pr')">Pinch run</button></div>
+ ${R('Defensive replacement — '+ft+' (fielding)')}<div class="row"><select id="dr-slot">${slots(Lf,-1)}</select><select id="dr-new">${bench(f)}</select><select id="dr-pos" style="flex:0 0 74px">${POS.map(p=>`<option>${p}</option>`).join('')}</select><button onclick="doSub('dr')">Replace</button></div>
+ ${R('Relief pitcher — '+ft)}<div class="row"><select id="rp-new">${pit}</select><button onclick="doSub('rp')">Bring in</button></div><div class="m" style="margin-top:8px">${esc(status)}</div></div>`}
+let view='game',SEASON=null,tab='bat',sk='ops',SC=[];
+function track(){const d=G.away-G.home,L=d>0?'a':d<0?'h':'';if(!L)G.wc=null;else if(L!==(G.ll||''))G.wc={s:L,w:G.pit?.[L]||'',l:G.pit?.[L==='a'?'h':'a']||''};G.ll=L}
+function decisions(){const d=G.away-G.home;if(!d||!G.wc)return{};const W=G.wc.s,pl=G.pl?.[W]||[];let w=G.wc.w;
+ if(w&&w===G.sp?.[W]&&(G.st?.[w]?.o||0)<15){const nx=pl[pl.indexOf(w)+1];if(nx)w=nx}
+ const fin=pl[pl.length-1],e=G.ent?.[fin]||0;
+ return{w,l:G.wc.l,sv:fin&&fin!==w&&e>=1&&e<=3&&(G.st?.[fin]?.o||0)>=3?fin:''}}
+const decLine=()=>{const D=decisions(),n=id=>cards[id]?.name||'—';return D.w?`W: ${n(D.w)} · L: ${n(D.l)}${D.sv?' · SV: '+n(D.sv):''}`:'No decisions (tied game)'};
+const f3=x=>isFinite(x)?x.toFixed(3).replace(/^0(?=\.)/,''):'.---',f2=x=>isFinite(x)?x.toFixed(2):'—',ipf=o=>`${Math.floor(o/3)}.${o%3}`;
+function nav(){return `<div class="row" style="margin-bottom:10px"><button class="s ${view==='game'?'on':''}" onclick="view='game';render()">⚾ Game</button><button class="s ${view==='season'?'on':''}" onclick="view='season';render()">🏆 Season</button></div>`}
+async function finishGame(){
+ if(!Object.keys(G.st||{}).length){status='Play at least one at-bat before saving the game.';render();return}
+ if(!cf){cf=true;render();setTimeout(()=>{cf=false;render()},4000);return}
+ cf=false;const D=decisions(),S=structuredClone(SEASON||{players:{},games:[]});
+ for(const [id,st] of Object.entries(G.st)){const p=S.players[id]=S.players[id]||{gp:0};p.gp=(p.gp||0)+1;p.name=cards[id]?.name||p.name;p.team=cards[id]?.team||p.team;p.type=cards[id]?.type||p.type;for(const [k,v] of Object.entries(st))p[k]=(p[k]||0)+v}
+ const ens=id=>{const p=S.players[id]=S.players[id]||{gp:0};p.name=cards[id]?.name||p.name;p.team=cards[id]?.team||p.team;p.type=cards[id]?.type||p.type;return p},nm=id=>id?cards[id]?.name||'?':'';
+ if(D.w)ens(D.w).w=(S.players[D.w].w||0)+1;if(D.l)ens(D.l).l=(S.players[D.l].l||0)+1;if(D.sv)ens(D.sv).sv=(S.players[D.sv].sv||0)+1;
+ S.games.push({a:G.awayName,h:G.homeName,as:G.away,hs:G.home,inn:G.inning,w:nm(D.w),l:nm(D.l),sv:nm(D.sv),t:Date.now()});
+ await db.doc('season/data').set(S);
+ G={...DEF,awayName:G.awayName,homeName:G.homeName,awayId:G.awayId,homeId:G.homeId,lineup:G.lu||G.lineup,pit:G.sp||G.pit};status='Game saved to the season.';view='season';tab='std';sk='pct';await sv()}
+async function resetSeason(){if(!cr){cr=true;render();setTimeout(()=>{cr=false;render()},4000);return}cr=false;await db.doc('season/data').set({players:{},games:[]})}
+function seasonView(){
+ const S=SEASON||{players:{},games:[]},P=Object.values(S.players),n=(p,k)=>p[k]||0;
+ const tabs=`<div class="row" style="margin-bottom:10px">${[['bat','Batting'],['pit','Pitching'],['std','Standings'],['log','Games']].map(([k,l])=>`<button class="s ${tab===k?'on':''}" onclick="tab='${k}';sk='${{bat:'ops',pit:'o',std:'pct'}[k]||''}';render()">${l}</button>`).join('')}</div>`;
+ const tbl=(C,R,fm,h='Player')=>`<div class="bxw"><table class="bx"><tr><th>${h}</th>${C.map(([k,l])=>`<th onclick="sk='${k}';render()" style="cursor:pointer${sk===k?';color:var(--fg);font-weight:700':''}">${l}</th>`).join('')}</tr>${R.map(r=>`<tr><td>${esc(r.name)}</td>${C.map(([k])=>`<td>${fm[k]?fm[k](r[k]):r[k]}</td>`).join('')}</tr>`).join('')}</table></div><div class="m" style="margin-top:6px">Tap a column heading to sort.</div>`;
+ let body='';
+ if(!S.games.length)body='<div class="m">No games saved yet. Use “Finish game &amp; save to season” at the bottom of the Game screen.</div>';
+ else if(tab==='bat'){
+  const R=P.filter(p=>p.type!=='pitcher'&&(n(p,'ab')||n(p,'bb')||n(p,'rs'))).map(p=>{const ab=n(p,'ab'),h=n(p,'h'),d=n(p,'d'),t=n(p,'t'),hr=n(p,'hr'),bb=n(p,'bb'),pa=ab+bb+n(p,'sf'),tb=h+d+2*t+3*hr,obp=pa?(h+bb)/pa:0,slg=ab?tb/ab:0;
+   return{name:p.name,gp:n(p,'gp'),ab,h,d,t,hr,rs:n(p,'rs'),rbi:n(p,'rbi'),bb,k:n(p,'k'),sb:n(p,'sb'),cs:n(p,'cs'),avg:ab?h/ab:0,obp,slg,ops:obp+slg}}).sort((x,y)=>y[sk]-x[sk]);
+  body=tbl([['gp','G'],['ab','AB'],['h','H'],['d','2B'],['t','3B'],['hr','HR'],['rs','R'],['rbi','RBI'],['bb','BB'],['k','K'],['sb','SB'],['cs','CS'],['avg','AVG'],['obp','OBP'],['slg','SLG'],['ops','OPS']],R,{avg:f3,obp:f3,slg:f3,ops:f3})}
+ else if(tab==='pit'){
+  const R=P.filter(p=>p.type!=='batter'&&n(p,'o')).map(p=>{const o=n(p,'o'),ip=o/3;return{name:p.name,gp:n(p,'gp'),w:n(p,'w'),l:n(p,'l'),sv:n(p,'sv'),o,h:n(p,'h'),r:n(p,'r'),bb:n(p,'bb'),k:n(p,'k'),ra9:n(p,'r')*9/ip,whip:(n(p,'h')+n(p,'bb'))/ip}});
+  const asc=['ra9','whip'].includes(sk);R.sort((x,y)=>asc?x[sk]-y[sk]:y[sk]-x[sk]);
+  body=tbl([['gp','G'],['w','W'],['l','L'],['sv','SV'],['o','IP'],['h','H'],['r','R'],['bb','BB'],['k','K'],['ra9','ERA'],['whip','WHIP']],R,{o:ipf,ra9:f2,whip:f2})}
+ else if(tab==='std'){
+  const m={};S.games.forEach(g=>{for(const [t,f,a] of [[g.a,g.as,g.hs],[g.h,g.hs,g.as]]){const x=m[t]=m[t]||{w:0,l:0,tt:0,rs:0,ra:0};x.rs+=f;x.ra+=a;f>a?x.w++:f<a?x.l++:x.tt++}});
+  const R=Object.entries(m).map(([t,x])=>({name:t,...x,pct:(x.w+x.l)?x.w/(x.w+x.l):0})).sort((x,y)=>(y[sk]??0)-(x[sk]??0));
+  body=tbl([['w','W'],['l','L'],['tt','T'],['pct','PCT'],['rs','RS'],['ra','RA']],R,{pct:f3},'Team')}
+ else body=S.games.map((g,i)=>[i,g]).reverse().map(([i,g])=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd)">#${i+1} &nbsp;${esc(g.a)} <b>${g.as}</b> – <b>${g.hs}</b> ${esc(g.h)}${g.w?`<div class="m">W: ${esc(g.w)}${g.l?' · L: '+esc(g.l):''}${g.sv?' · SV: '+esc(g.sv):''}</div>`:''}</div>`).join('');
+ return `<div class="c"><h2>Season</h2>${tabs}${body}</div><div class="c"><div class="m">${S.games.length} game${S.games.length===1?'':'s'} saved. ERA counts every run as earned. Wins, losses, and saves follow the standard rules in simplified form.</div><button class="s" style="margin-top:8px" onclick="resetSeason()">${cr?'Tap again to erase the season':'Reset season'}</button></div>`}
+let cn=false,showFix=false,showSub=false,cf=false,cr=false;
+function newGame(){if(!cn){cn=true;render();setTimeout(()=>{cn=false;render()},4000);return}
+ cn=false;G={...DEF,awayName:G.awayName,homeName:G.homeName,awayId:G.awayId,homeId:G.homeId};sv()}
+function adjE(d){G.E=structuredClone(G.E||{a:0,h:0});const s=G.top?'h':'a';G.E[s]=Math.max(0,G.E[s]+d);sv()}
+function adjH(d){G.H=structuredClone(G.H||{a:0,h:0});const s=G.top?'a':'h';G.H[s]=Math.max(0,G.H[s]+d);sv()}
+function adjRun(d){const s=G.top?'a':'h',k=G.top?'away':'home';G.ln=structuredClone(G.ln||{a:{},h:{}});const v=(G.ln[s][G.inning]||0)+d;if(v<0)return;G.ln[s][G.inning]=v;G[k]=Math.max(0,G[k]+d);track();sv()}
+let OA=0;
+const rdI=n=>1+Math.floor(Math.random()*n),STL={AA:[17,11,7],A:[15,10,6],B:[13,9,5],C:[11,8,4],D:[9,7,3],E:[7,6,2]};
+const runX=c=>+(String(c?.running||'1-9').split('-')[1])||9,nmOf=id=>cards[id]?.name||'Runner';
+async function evt(o){
+ const sn=snap();sn.ev=1;const sd=G.top?'a':'h',bid=G.batter,pid=G.pitcher,inn=G.inning,top=G.top;
+ const po=Math.min(o.no,3)-G.outs,end=o.no>=3,sc=end?[]:(o.sc||[]),r=sc.length;
+ G.st=structuredClone(G.st||{});G.ln=structuredClone(G.ln||{a:{},h:{}});
+ const inc=(id,f,n=1)=>{if(!cards[id])return;const x=G.st[id]=G.st[id]||{};x[f]=(x[f]||0)+n};
+ for(const [f,n] of Object.entries(o.bs||{}))inc(bid,f,n);
+ if(o.pa&&r)inc(bid,'rbi',r);if(po>0)inc(pid,'o',po);if(r)inc(pid,'r',r);
+ sc.forEach(id=>inc(id,'rs'));
+ for(const [id,m] of Object.entries(o.rs||{}))for(const [f,n] of Object.entries(m))inc(id,f,n);
+ G.ln[sd][inn]=(G.ln[sd][inn]||0)+r;G[top?'away':'home']+=r;
+ G.bases=o.nb;G.outs=Math.min(o.no,3);if(G.outs>=3)flip();
+ track();G.log=[`${top?'\u25b2':'\u25bc'}${inn} ${o.t}`,...G.log].slice(0,40);
+ G.last={manual:true,note:'',done:true,stage:3,spin:[],t:o.t,d:o.d||'',runs:r};
+ G.hist=[...(G.hist||[]),sn].slice(-6);G.tag=null;
+ if(o.pa)adv(sd);else syncMatchup();
+ await sv()}
+function stealAttempt(){const b=[...G.bases],li=b[2]?2:b[1]?1:b[0]?0:-1;if(li<0||!canRoll())return;
+ const id=b[li],c=cards[id]||{},g=c.stealing||'E',need=(STL[g]||STL.E)[li],d=rdI(20),safe=d<=need,nb=[null,null,null],sc=[];
+ for(let j=0;j<li;j++)if(b[j])nb[j+1]=b[j];
+ if(safe){if(li===2)sc.push(id);else nb[li+1]=id}
+ evt({nb,no:G.outs+(safe?0:1),sc,rs:{[id]:safe?{sb:1}:{cs:1}},pa:false,t:`${nmOf(id)} ${safe?'steals':'is caught stealing'} ${['second','third','home'][li]}`,d:`d20: ${d} \u2014 grade ${g}, safe on ${need} or less`})}
+function bunt(sq){if(!canRoll())return;const b=[...G.bases],o=G.outs,bat=G.batter,d1=rdI(6),d2=rdI(6),n=d1+d2;
+ let nb,no=o,sc=[],bs={},t;const adv1=()=>[null,b[0],b[1]];
+ if(!sq){const Lr=b[1]?1:0;
+  if(n<=3){nb=[bat,b[0],b[1]];sc=b[2]?[b[2]]:[];t='batter safe at first, runners advance'}
+  else if(n<=8){nb=adv1();sc=b[2]?[b[2]]:[];no=o+1;t='batter out, runners advance'}
+  else if(n<=10){nb=[bat,null,null];b.forEach((x,i)=>{if(x&&i!==Lr){i===2?sc.push(x):nb[i+1]=x}});no=o+1;bs={ab:1};t='batter safe at first, lead runner out'}
+  else if(n===11){nb=[...b];no=o+1;bs={ab:1};t='batter pops out, runners hold'}
+  else{nb=[...b];nb[Lr]=null;no=o+2;bs={ab:1};t='batter pops into a double play'}}
+ else{
+  if(n<=4){nb=[bat,b[0],b[1]];sc=[b[2]];t='batter safe at first, runners advance'}
+  else if(n<=6){nb=adv1();sc=[b[2]];no=o+1;t='batter out at first, runners advance'}
+  else if(n===7){nb=[...b];no=o+1;bs={ab:1};t='batter pops out, runners hold'}
+  else if(n<=11){nb=[bat,b[0],b[1]];no=o+1;bs={ab:1};t='batter safe, runner from third thrown out'}
+  else{nb=[b[0],b[1],null];no=o+2;bs={ab:1};t='batter pops into a double play'}}
+ evt({nb,no,sc,bs,pa:true,t:`${nmOf(bat)} ${sq?'squeeze bunt':'sacrifice bunt'}: ${t}`,d:`Dice: ${d1} + ${d2} = ${n}`})}
+function tagUp(go){const t=G.tag;if(!t)return;if(!go){G.tag=null;sv();return}if(!canRoll())return;
+ const b=[...G.bases],li=t.li,id=b[li];if(!id||id!==t.id){G.tag=null;sv();return}
+ const c=cards[id]||{},x=runX(c),d=rdI(20),safe=d<=x,nb=[null,null,null],sc=[];
+ for(let j=0;j<li;j++)if(b[j])nb[j+1]=b[j];
+ if(safe){if(li===2)sc.push(id);else nb[li+1]=id}
+ evt({nb,no:G.outs+(safe?0:1),sc,rs:safe&&li===2?{[t.b]:{ab:-1,sf:1,rbi:1}}:{},pa:false,t:`${nmOf(id)} ${safe?(li===2?'tags up and scores':'tags up and moves to third'):'is thrown out trying to tag up'}`,d:`d20: ${d} \u2014 running 1\u2013${x}, safe on ${x} or less`})}
+function tagPanel(){const t=G.tag,c=cards[t.id]||{},x=runX(c),mine=canRoll();
+ return `<div class="c" style="border:2px solid var(--ac)"><h2>Fly ball \u2014 tag up?</h2><div class="m" style="margin-bottom:8px">${esc(c.name||'Runner')} is on ${t.li===2?'third':'second'} with fewer than two outs. ${mine?`Send him? A d20 roll of 1\u2013${x} is safe; anything higher is out.`:'Waiting for the batting team to decide.'}</div>${mine?`<div class="row"><button onclick="tagUp(true)">Send him</button><button class="s" onclick="tagUp(false)">Hold</button></div>`:''}</div>`}
+function runBtns(){const L=G.last,b=G.bases,o=G.outs;if((L&&!L.done)||L?.spin?.length||G.fix||G.tag||!canRoll())return '';
+ const li=b[2]?2:b[1]?1:b[0]?0:-1,bt=(on,fn,lb)=>`<button class="s" ${on?'':'disabled'} onclick="${fn}">${lb}</button>`;
+ return `<div class="row ctl" style="margin-top:8px">${bt(li>=0,'stealAttempt()',li>=0?`Steal ${['2nd','3rd','home'][li]} (${esc(cards[b[li]]?.stealing||'E')})`:'Steal')}${bt(o<2&&(b[0]||b[1]),'bunt(0)','Sac bunt')}${bt(o<2&&b[2],'bunt(1)','Squeeze')}</div>`}
+function rec(k,r,inn,top){
+ if(!k)return;
+ G.ln=structuredClone(G.ln||{a:{},h:{}});G.H=structuredClone(G.H||{a:0,h:0});G.st=structuredClone(G.st||{});
+ const s=top?'a':'h';G.ln[s][inn]=(G.ln[s][inn]||0)+r;
+ if(k==='WP'){const p0=G.st[G.pitcher]=G.st[G.pitcher]||{};p0.r=(p0.r||0)+r;SC.forEach(id=>{if(cards[id]){const q=G.st[id]=G.st[id]||{};q.rs=(q.rs||0)+1}});return}
+ const hit=['1B','2B','3B','HR'].includes(k);if(hit)G.H[s]++;
+ const b=G.st[G.batter]=G.st[G.batter]||{},p=G.st[G.pitcher]=G.st[G.pitcher]||{},inc=(o,f,n=1)=>{o[f]=(o[f]||0)+n};
+ if(k!=='BB'&&k!=='SF')inc(b,'ab');if(hit){inc(b,'h');inc(p,'h')}if(k==='HR')inc(b,'hr');if(k==='2B')inc(b,'d');if(k==='3B')inc(b,'t');if(k==='SF')inc(b,'sf');if(k==='BB'){inc(b,'bb');inc(p,'bb')}
+ if(k==='K'){inc(b,'k');inc(p,'k')}if(['K','OUT','ADV','SF','FC'].includes(k))inc(p,'o');if(k==='DP')inc(p,'o',2);if(k==='LO')inc(p,'o',OA);if(!/^E/.test(k))inc(b,'rbi',r);if(/^E\d$/.test(k)){G.E=structuredClone(G.E||{a:0,h:0});G.E[top?'h':'a']++}inc(p,'r',r);SC.forEach(id=>{if(cards[id]){const q=G.st[id]=G.st[id]||{};q.rs=(q.rs||0)+1}})}
+function box(){
+ const N=Math.max(9,G.inning),ln=G.ln||{a:{},h:{}},H=G.H||{a:0,h:0},E=G.E||{a:0,h:0},cols=[...Array(N).keys()].map(i=>i+1);
+ const cell=(s,i)=>{const pl=i<G.inning||(i===G.inning&&(s==='a'||!G.top)),cur=i===G.inning&&((s==='a')===G.top);return `<td${cur?' style="background:var(--bg);font-weight:700"':''}>${pl?(ln[s][i]||0):''}</td>`};
+ const row=(s,nm,R)=>`<tr><td>${esc(String(nm).slice(0,10))}</td>${cols.map(i=>cell(s,i)).join('')}<td class="t">${R}</td><td>${H[s]}</td><td>${E[s]}</td></tr>`;
+ const bc=cards[G.batter],pc=cards[G.pitcher],bs=G.st?.[G.batter]||{},ps=G.st?.[G.pitcher]||{};
+ const avg=bs.ab?(bs.h/bs.ab).toFixed(3).replace(/^0/,''):'.---',o=ps.o||0;
+ return `<div class="c"><div class="bxw"><table class="bx"><tr><th></th>${cols.map(i=>`<th>${i}</th>`).join('')}<th class="t">R</th><th>H</th><th>E</th></tr>${row('a',G.awayName,G.away)}${row('h',G.homeName,G.home)}</table></div>
+ <div class="row pl" style="margin-top:10px;align-items:flex-start"><div><div class="m">PITCHING${pc?.team?' · '+esc(pc.team):''}</div><b>${esc(pc?.name||'—')}</b><div class="m">${Math.floor(o/3)}.${o%3} IP · H ${ps.h||0} · R ${ps.r||0} · BB ${ps.bb||0} · K ${ps.k||0}</div></div>
+ <div><div class="m">AT BAT${bc?.team?' · '+esc(bc.team):''}</div><b>${esc(bc?.name||'—')}</b><div class="m">${bs.h||0}-${bs.ab||0} · HR ${bs.hr||0} · RBI ${bs.rbi||0} · BB ${bs.bb||0} · K ${bs.k||0} · AVG ${avg}</div></div></div></div>`}
+function field(){
+ const ln=n=>esc(String(n||'').split(' ').pop());
+ const B=[[222,152,'start',16,4],[150,84,'middle',0,-16],[78,152,'end',-16,4]];
+ const bat=cards[G.batter]?.name,pit=cards[G.pitcher]?.name;
+ const T=(x,y,a,t,c)=>t?`<text x="${x}" y="${y}" text-anchor="${a}" font-size="11" font-weight="700" fill="${c||'#fff'}" stroke="#0006" stroke-width="3" paint-order="stroke">${t}</text>`:'';
+ return `<svg viewBox="0 0 300 250" style="width:100%;display:block;border-radius:10px" role="img" aria-label="Baseball field">
+<rect width="300" height="250" fill="#3f8a52"/><path d="M150 232 L-20 62 A190 190 0 0 1 320 62 Z" fill="#4a9a5e"/>
+<path d="M150 232 L-20 62 M150 232 L320 62" stroke="#fff" stroke-width="2" opacity=".8"/>
+<path d="M30 112 A150 150 0 0 1 270 112" fill="none" stroke="#2f6b45" stroke-width="5" opacity=".6"/>
+<polygon points="150,236 232,152 150,72 68,152" fill="#c9a46a"/><polygon points="150,206 202,152 150,102 98,152" fill="#4a9a5e"/>
+<circle cx="150" cy="156" r="9" fill="#c9a46a"/><rect x="146" y="154" width="8" height="3" fill="#fff"/>
+${B.map(([x,y,a,dx,dy],i)=>`<g onclick="tb(${i})" style="cursor:pointer"><rect x="${x-8}" y="${y-8}" width="16" height="16" transform="rotate(45 ${x} ${y})" fill="${G.bases[i]?'#ffcf33':'#fff'}" stroke="#333" stroke-width="1.5"/>${G.bases[i]?`<circle cx="${x}" cy="${y}" r="4" fill="#b22"/>`+T(x+dx,y+dy,a,ln(cards[G.bases[i]]?.name||G.bases[i]),'#ffe27a'):''}</g>`).join('')}
+<polygon points="150,230 156,236 153,242 147,242 144,236" fill="#fff" stroke="#333"/>
+${T(140,246,'end',ln(bat)||'Batter','#fff')}${T(150,172,'middle',ln(pit),'#fff')}
+${[0,1,2].map(i=>`<circle cx="${18+i*16}" cy="18" r="6" fill="${i<G.outs?'#e33':'none'}" stroke="#fff" stroke-width="2"/>`).join('')}
+<text x="18" y="38" font-size="10" fill="#fff" font-weight="700">OUTS</text>
+<text x="282" y="22" text-anchor="end" font-size="13" font-weight="700" fill="#fff">${G.top?'▲':'▼'} ${G.inning}</text>
+</svg>`}
+
+const PIP={1:[[5,5]],2:[[2.5,7.5],[7.5,2.5]],3:[[2.5,7.5],[5,5],[7.5,2.5]],4:[[2.5,2.5],[7.5,2.5],[2.5,7.5],[7.5,7.5]],5:[[2.5,2.5],[7.5,2.5],[5,5],[2.5,7.5],[7.5,7.5]],6:[[2.5,2.5],[7.5,2.5],[2.5,5],[7.5,5],[2.5,7.5],[7.5,7.5]]};
+function dFace(n,c){const f=c==='w'?'#fffdf5':'#c0392b',p=c==='w'?'#222':'#fff';return `<svg viewBox="0 0 10 10" width="46" height="46"><rect x=".4" y=".4" width="9.2" height="9.2" rx="1.8" fill="${f}" stroke="#555" stroke-width=".4"/>${(PIP[n]||[]).map(([x,y])=>`<circle cx="${x}" cy="${y}" r=".9" fill="${p}"/>`).join('')}</svg>`}
+function d20Face(n){return `<svg viewBox="0 0 10 10" width="46" height="46"><polygon points="5,.3 9.2,2.7 9.2,7.3 5,9.7 .8,7.3 .8,2.7" fill="#2b6cb0" stroke="#fff" stroke-width=".3"/><polygon points="5,1.8 8,7 2,7" fill="none" stroke="#fff" stroke-width=".25" opacity=".55"/><text x="5" y="6.1" text-anchor="middle" font-size="3.6" font-weight="700" fill="#fff">${n}</text></svg>`}
+setInterval(()=>document.querySelectorAll('.tum').forEach(e=>{e.innerHTML=e.dataset.c==='d'?d20Face(1+Math.floor(Math.random()*20)):dFace(rd(),e.dataset.c)}),110);
+function bowl(L){L=L||{};const sp=L.spin||[];
+ const S=[['w','w','white'],['a','r','red'],['c','r','red']];if(L.need20||L.d20!=null||sp.includes('d20'))S.push(['d20','d','d20']);
+ const dice=S.map(([k,c],i)=>{const x=S.length>1?31+i/(S.length-1)*38:50,v=L[k],dx=(x-50)/19,sty=`left:${x}%;bottom:${Math.round(18+20*dx*dx)}px;`;
+  if(sp.includes(k))return `<div class="dc tum" data-c="${c}" style="${sty}">${c==='d'?d20Face(7):dFace(5,c)}</div>`;
+  if(v==null)return `<div class="dc ghost" style="${sty}"><svg viewBox="0 0 10 10" width="46" height="46"><rect x=".6" y=".6" width="8.8" height="8.8" rx="1.8" fill="none" stroke="currentColor" stroke-width=".4" stroke-dasharray="1 .8"/></svg></div>`;
+  return `<div class="dc rest" style="${sty}--r:${(v*37)%40-20}deg">${c==='d'?d20Face(v):dFace(v,c)}</div>`}).join('');
+ const cap=S.map(([k,c,lb])=>`<span>${lb} <b>${L[k]??'–'}</b></span>`).join('');
+ const W='M18 38 Q22 140 150 142 Q278 140 282 38';
+ return `<div class="bowl"><svg class="bb" viewBox="0 0 300 150" preserveAspectRatio="none"><ellipse cx="150" cy="38" rx="132" ry="14" fill="#9cc4d3" opacity=".35"/><path d="${W}" fill="#bfe0ec" opacity=".28"/></svg>${dice}<svg class="bf" viewBox="0 0 300 150" preserveAspectRatio="none"><path d="${W}" fill="#cfeaf4" opacity=".2" stroke="#7fb3c7" stroke-width="2"/><ellipse cx="150" cy="38" rx="132" ry="14" fill="none" stroke="#a9d3e3" stroke-width="3"/><path d="M40 62 Q46 110 90 128" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/><path d="M262 60 Q258 84 248 100" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".4"/></svg></div><div class="cap">${cap}</div>`}
+function render(){const A=$('#app');if(!G){return}
+ if(view==='season'){A.innerHTML=nav()+seasonView();return}
+ if(G.phase!=='play'){A.innerHTML=nav()+setupView()+addCardCard()+importCard();return}
+ const opt=(t,sel)=>'<option value="">— pick —</option>'+Object.entries(cards).filter(([,c])=>c.type===t).map(([id,c])=>`<option value="${esc(id)}"${id===sel?' selected':''}>${esc(c.name)}${c.team?' ('+esc(c.team)+')':''}</option>`).join('');
+ const bc=cards[G.batter],pc=cards[G.pitcher],L=G.last;
+ const spinning=!!(L&&L.spin&&L.spin.length),live=!!(L&&!L.done),st=live?L.stage:0,mine=canRoll(),bn=esc(G.top?G.awayName:G.homeName);
+ const lbl=spinning?'Rolling…':st===0?'🎲 Roll the white die':st===1?'🎲 Roll the red dice':'🎲 Roll the d20';
+ const pr=spinning?'':mine?(st===0?'Your at-bat — tap to roll the white die.':st===1?'Now roll the two red dice.':'This one needs the d20 — roll it!'):`Waiting for ${bn} to roll…`;
+ A.innerHTML=`${nav()}${box()}<div class="c"><div class="sc"><div><small>${esc(G.awayName)}</small>${G.away}</div><div style="text-align:center"><small>${G.top?'▲ Top':'▼ Bot'} ${G.inning}</small>${G.outs} out</div><div style="text-align:right"><small>${esc(G.homeName)}</small>${G.home}</div></div>
+ ${field()}
+ <div class="row ctl" style="margin-top:8px"><button class="s" onclick="undo()" ${!G.fix&&((G.hist||[]).length||(L&&!L.done))?'':'disabled'}>↩ Undo play</button><button class="s" onclick="showFix=!showFix;render()">${showFix?'Hide':'Show'} corrections</button><button class="s" onclick="showSub=!showSub;render()">${showSub?'Hide':'Show'} subs</button></div>${showFix?`<div class="row ctl" style="margin-top:8px"><button class="s" onclick="adj('outs',1)">+Out</button><button class="s" onclick="adj('outs',-1)">−Out</button><button class="s" onclick="adjRun(1)">+Run</button><button class="s" onclick="adjRun(-1)">−Run</button><button class="s" onclick="adjH(1)">+Hit</button><button class="s" onclick="adjH(-1)">−Hit</button><button class="s" onclick="adjE(1)">+Error</button><button class="s" onclick="adjE(-1)">−Error</button><button class="s" onclick="flip();syncMatchup();sv()">End half</button></div>`:''}</div>
+ ${G.tag?tagPanel():''}${showSub?subPanel():''}${G.fix?fixPanel():''}${L?.rp&&!G.fix?rpPanel():''}<div class="c"><h2>At-bat</h2><div class="m">${bn} batting #${(G.bo?.[G.top?'a':'h']||0)+1} in the order</div>
+ <div class="imgs" style="margin-top:8px">${cimg(bc,G.batter)}${cimg(pc,G.pitcher)}</div>
+ <div class="pr">${pr}</div><button class="big" style="margin-top:8px" onclick="roll()" ${spinning||!mine||G.fix||G.tag?'disabled':''}>${lbl}</button>${runBtns()}${L?.manual?'':bowl(L)}
+ ${L?`<div style="margin-top:10px">${!L.done?`<div class="m" style="margin-top:8px">${esc(L.b)} vs ${esc(L.p)}${L.row?` · column ${L.col} of the ${esc(L.card)} card, roll ${L.row}`:''}</div>`:`<div class="m" style="margin-top:8px">${L.manual?(L.note??'Entered manually'):`Used ${esc(L.card)} card (${esc(L.who)}), column ${L.col}, roll ${L.row}`}</div><div class="res pop">${esc(L.t)}</div><div>${esc(L.d)}${L.runs?` — ${L.runs} run${L.runs>1?'s':''} scored`:''}</div>`}</div>`:''}</div>
+ <div class="c"><h2>Log</h2><div class="log">${G.log.map(x=>`<div>${esc(x)}</div>`).join('')||'<div>No plays yet.</div>'}</div></div>
+ <div class="c"><h2>Add a card</h2><div class="row"><input id="cn" type="text" placeholder="Player name"><input id="cteam" type="text" placeholder="Team"></div>
+ <div class="row" style="margin-top:8px"><select id="ct"><option value="batter">Batter card</option><option value="pitcher">Pitcher card</option></select><input id="cf" type="file" accept="image/*"></div>
+ <button class="big" style="margin-top:8px" onclick="addCard($('#cf').files[0])">Upload card</button><div class="m" style="margin-top:6px">${esc(status)}</div></div>
+ <div class="c"><h2>Teams</h2>
+ <div class="row" style="margin-top:8px"><button class="s" onclick="claim('away')">${G.awayId&&G.awayId===myId?'✓ ':''}I’m ${esc(G.awayName)}</button><button class="s" onclick="claim('home')">${G.homeId&&G.homeId===myId?'✓ ':''}I’m ${esc(G.homeName)}</button></div><button class="big" style="margin-top:8px" onclick="finishGame()">${cf?'Tap again to save & end the game':'🏁 Finish game & save to season'}</button><div class="m" style="margin:4px 0">${cf?esc(decLine()):esc(status)}</div><button class="s" style="margin-top:8px" onclick="newGame()">${cn?'Tap again to reset everything':'New game'}</button></div>`}
+
+(async()=>{
+ try{db=await claude.use('db');assets=await claude.use('assets');sample=await claude.use('sample');const u=await claude.use('user');myId=String(await u.id())}catch(e){}
+ if(!db){$('#app').innerHTML='<div class="c">Could not connect to the game database. Check firebase-config.js and the steps in README.md.</div>';return}
+ 
+ db.doc('season/data').onSnapshot(s=>{SEASON=s.exists?s.data():null;if(view==='season')render()},()=>{});
+ db.doc('game/state').onSnapshot(s=>{G=s.exists?{...DEF,...s.data()}:{...DEF};render()},()=>{});
+ db.collection('cards').onSnapshot(q=>{cards={};q.docs.forEach(d=>cards[d.id]=d.data());render()},()=>{});
+})();
+</script>
+<script>addCardCard=()=>'';importCard=()=>''</script></body></html>
