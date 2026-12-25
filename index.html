@@ -202,12 +202,16 @@ async function importRoster(){const t=document.getElementById('imp')?.value||'';
 function addCardCard(){return `<div class="c"><h2>Add a card</h2><div class="row"><input id="cn" type="text" placeholder="Player name"><input id="cteam" type="text" placeholder="Team" list="tl"></div><datalist id="tl">${teams().map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
  <div class="row" style="margin-top:8px"><select id="ct"><option value="batter">Batter card</option><option value="pitcher">Pitcher card</option></select><input id="cf" type="file" accept="image/*"></div>
  <button class="big" style="margin-top:8px" onclick="addCard($('#cf').files[0])">Upload card</button><div class="m" style="margin-top:6px">${esc(status)}</div></div>`}
+let rosterOpen={a:false,h:false};
+function rosterList(s){const nm=tm(s),sel=new Set([...(G.lineup?.[s]||[]).map(e=>e.id),G.pit?.[s]]);
+ const row=([id,c])=>`<button class="s" style="text-align:left" onclick="zoomCard('${esc(id)}')"><b>${esc(c.name)}</b> <span class="m">${esc(c.type==='pitcher'?(c.role||'P'):(c.pos||''))}${c.stealing?' \u00b7 steal '+esc(c.stealing):''}${sel.has(id)?' \u00b7 selected':''}</span></button>`;
+ return `<div class="m" style="margin:10px 0 4px">Batters \u2014 tap one to view the card</div><div style="display:grid;gap:6px">${roster(nm,'batter').map(row).join('')}</div><div class="m" style="margin:10px 0 4px">Pitchers</div><div style="display:grid;gap:6px">${roster(nm,'pitcher').map(row).join('')}</div>`}
 function setupView(){const T=teams();
  const blk=s=>{const nm=tm(s),bt=roster(nm,'batter'),pt=roster(nm,'pitcher'),L=G.lineup?.[s]||[],used=new Set(L.map(x=>x?.id));
   const rows=Array.from({length:9},(_,i)=>{const e=L[i]||{id:'',pos:''};
-   return `<div class="row" style="margin-top:6px"><span style="flex:0 0 22px">${i+1}</span><select onchange="setSlot('${s}',${i},'id',this.value)"><option value="">— batter —</option>${bt.map(([id,c])=>`<option value="${esc(id)}"${id===e.id?' selected':''}${used.has(id)&&id!==e.id?' disabled':''}>${esc(c.name)}${c.ph?' (no card)':''}</option>`).join('')}</select><select style="flex:0 0 74px" onchange="setSlot('${s}',${i},'pos',this.value)">${POS.map(p=>`<option${p===e.pos?' selected':''}>${p}</option>`).join('')}</select></div>`}).join('');
+   return `<div class="row" style="margin-top:6px"><span style="flex:0 0 22px">${i+1}</span><select onchange="setSlot('${s}',${i},'id',this.value)"><option value="">— batter —</option>${bt.map(([id,c])=>`<option value="${esc(id)}"${id===e.id?' selected':''}${used.has(id)&&id!==e.id?' disabled':''}>${esc(c.name)}${c.ph?' (no card)':''}</option>`).join('')}</select><select style="flex:0 0 74px" onchange="setSlot('${s}',${i},'pos',this.value)">${POS.map(p=>`<option${p===e.pos?' selected':''}>${p}</option>`).join('')}</select><button class="s" style="flex:0 0 42px;padding:6px" ${e.id?'':'disabled'} onclick="zoomCard('${esc(e.id)}')">&#128065;</button></div>`}).join('');
   return `<div class="c"><h2>${s==='a'?'Away':'Home'} team</h2><select style="width:100%" onchange="setTeam('${s}',this.value)"><option value="">— choose team —</option>${T.map(t=>`<option${t===nm?' selected':''}>${esc(t)}</option>`).join('')}</select>
-  ${bt.length||pt.length?`<div class="m" style="margin-top:8px">Batting order</div>${rows}<div class="row" style="margin-top:8px"><span style="flex:0 0 22px">SP</span><select onchange="setSP('${s}',this.value)"><option value="">— starting pitcher —</option>${pt.map(([id,c])=>`<option value="${esc(id)}"${id===G.pit?.[s]?' selected':''}>${esc(c.name)}${c.ph?' (no card)':''}</option>`).join('')}</select></div><button class="s" style="margin-top:8px" onclick="autoFill('${s}')">Auto-fill from roster</button>`:'<div class="m" style="margin-top:8px">Pick a team to set its lineup.</div>'}</div>`};
+  ${bt.length||pt.length?`<div class="m" style="margin-top:8px">Batting order</div>${rows}<div class="row" style="margin-top:8px"><span style="flex:0 0 22px">SP</span><select onchange="setSP('${s}',this.value)"><option value="">— starting pitcher —</option>${pt.map(([id,c])=>`<option value="${esc(id)}"${id===G.pit?.[s]?' selected':''}>${esc(c.name)}${c.ph?' (no card)':''}</option>`).join('')}</select><button class="s" style="flex:0 0 42px;padding:6px" ${G.pit?.[s]?'':'disabled'} onclick="zoomCard('${esc(G.pit?.[s]||'')}')">&#128065;</button></div><div class="row" style="margin-top:8px"><button class="s" onclick="autoFill('${s}')">Auto-fill from roster</button><button class="s" onclick="rosterOpen['${s}']=!rosterOpen['${s}'];render()">${rosterOpen[s]?'Hide':'View'} roster</button></div>${rosterOpen[s]?rosterList(s):''}`:'<div class="m" style="margin-top:8px">Pick a team to set its lineup.</div>'}</div>`};
  return `<div class="c"><h2>Game setup</h2><div class="m">Pick each team, set the batting order and starting pitcher, then start. Cards belong to a team by the Team name on the card.</div><div class="row" style="margin-top:8px"><button class="s" onclick="claim('away')">${G.awayId&&G.awayId===myId?'✓ ':''}I’m ${esc(G.awayName)}</button><button class="s" onclick="claim('home')">${G.homeId&&G.homeId===myId?'✓ ':''}I’m ${esc(G.homeName)}</button></div></div>${blk('a')}${blk('h')}<div class="c"><button class="big" onclick="startGame()">⚾ Start game</button><div class="m" style="margin-top:6px">${esc(status)}</div></div>`}
 function doSub(kind){const v=id=>document.getElementById(id)?.value,b=side(),f=fside();
  if(G.last&&!G.last.done){status='Finish or undo the current at-bat first.';render();return}
@@ -220,16 +224,36 @@ function doSub(kind){const v=id=>document.getElementById(id)?.value,b=side(),f=f
   G.lineup={...G.lineup,[b]:L};G.used=[...(G.used||[]),n];G.bases=G.bases.map((x,j)=>j===i?n:x);t=`Pinch runner: ${cards[n].name} for ${cards[old]?.name||old} (${tm(b)})`}
  else{const n=v('rp-new');if(!n)return;G.used=[...(G.used||[]),n];G.pl={...G.pl,[f]:[...(G.pl?.[f]||[]),n]};G.ent={...G.ent,[n]:f==='a'?G.away-G.home:G.home-G.away};t=`Pitching change: ${cards[n].name} replaces ${cards[G.pit[f]]?.name} (${tm(f)})`;G.pit={...G.pit,[f]:n}}
  status='';G.log=[t,...G.log].slice(0,40);syncMatchup();sv()}
+let subBrowse=false;
+const eyeB=on=>`<button class="s" style="flex:0 0 42px;padding:6px" onclick="${on}">&#128065;</button>`;
+function zoomSel(id){const v=document.getElementById(id)?.value;if(v)zoomCard(v)}
+function zoomSlot(id,s){const i=document.getElementById(id)?.value,e=G.lineup?.[s]?.[+i];if(e?.id)zoomCard(e.id)}
+function subList(){const b=side(),f=fside(),used=new Set(G.used||[]);
+ const one=(s,ty,title)=>{const lu=new Set((G.lineup?.[s]||[]).map(e=>e.id)),items=roster(tm(s),ty).filter(([id])=>!used.has(id)&&!lu.has(id)&&id!==G.pit?.[s]);
+  return `<div class="m" style="margin:10px 0 4px">${title}</div><div style="display:grid;gap:6px">${items.map(([id,c])=>`<button class="s" style="text-align:left" onclick="zoomCard('${esc(id)}')"><b>${esc(c.name)}</b> <span class="m">${esc(ty==='pitcher'?(c.role||'P'):(c.pos||''))}${c.stealing?' \u00b7 steal '+esc(c.stealing):''}</span></button>`).join('')||'<div class="m">None available</div>'}</div>`};
+ return one(b,'batter',esc(tm(b))+' bench')+one(f,'batter',esc(tm(f))+' bench')+one(f,'pitcher',esc(tm(f))+' bullpen')}
+function tired(){const f=fside(),pid=G.pit?.[f];if(!pid||G.phase!=='play')return null;const bf=G.st?.[pid]?.bf||0,st=pid===G.sp?.[f],lim=st?35:6;
+ return bf>=lim&&(G.keep?.[pid]??-1)<bf?{pid,bf,lim,f,st}:null}
+const canField=()=>{const o=G.top?G.homeId:G.awayId;return !o||o===myId};
+function tiredSub(go){const T=tired();if(!T)return;
+ if(!go){G.keep={...(G.keep||{}),[T.pid]:T.bf};sv();return}
+ const n=document.getElementById('tr-new')?.value;if(!n)return;const f=T.f;
+ G.used=[...(G.used||[]),n];G.pl={...G.pl,[f]:[...(G.pl?.[f]||[]),n]};G.ent={...G.ent,[n]:f==='a'?G.away-G.home:G.home-G.away};
+ const t=`Pitching change: ${cards[n].name} replaces ${cards[T.pid]?.name} (${tm(f)}) \u2014 tired`;
+ G.pit={...G.pit,[f]:n};G.log=[t,...G.log].slice(0,40);syncMatchup();sv()}
+function tiredPanel(){const T=tired();if(!T)return '';const c=cards[T.pid]||{},mine=canField(),used=new Set(G.used||[]);
+ const opts=roster(tm(T.f),'pitcher').filter(([id])=>!used.has(id)&&id!==T.pid).map(([id,x])=>`<option value="${esc(id)}">${esc(x.name)}${x.role?' ('+esc(x.role)+')':''}</option>`).join('');
+ return `<div class="c" style="border:2px solid var(--ac)"><h2>Pitcher tired</h2><div class="m" style="margin-bottom:8px">${esc(c.name||'Pitcher')} has faced ${T.bf} batters (limit: ${T.lim} for a ${T.st?'starter':'reliever'}). ${mine?'Bring in a reliever?':'Waiting for '+esc(tm(T.f))+' to make a change.'}</div>${mine?`${opts?`<div class="row"><select id="tr-new">${opts}</select>${eyeB(`zoomSel('tr-new')`)}<button onclick="tiredSub(true)">Bring in</button></div>`:'<div class="m">No relievers left.</div>'}<button class="s" style="margin-top:8px" onclick="tiredSub(false)">Keep him in for now</button>`:''}</div>`}
 function subPanel(){const b=side(),f=fside(),bt=esc(tm(b)),ft=esc(tm(f)),Lb=G.lineup?.[b]||[],Lf=G.lineup?.[f]||[];
  const bench=s=>{const u=new Set([...(G.used||[]),...(G.lineup?.[s]||[]).map(e=>e.id)]);return roster(tm(s),'batter').filter(([id])=>!u.has(id)).map(([id,c])=>`<option value="${esc(id)}">${esc(c.name)}</option>`).join('')||'<option value="">(no bench players)</option>'};
  const slots=(L,sel)=>L.map((e,i)=>`<option value="${i}"${i===sel?' selected':''}>${i+1}. ${esc(cards[e.id]?.name||'?')}${e.pos?' ('+esc(e.pos)+')':''}</option>`).join('');
  const bases=G.bases.map((n,i)=>n?`<option value="${i}">${['1st','2nd','3rd'][i]} — ${esc(String(cards[n]?.name||n).split(' ').pop())}</option>`:'').join('')||'<option value="">(no runners)</option>';
  const pit=roster(tm(f),'pitcher').filter(([id])=>!(G.used||[]).includes(id)&&id!==G.pit?.[f]).map(([id,c])=>`<option value="${esc(id)}">${esc(c.name)}</option>`).join('')||'<option value="">(no other pitchers)</option>';
  const R=t=>`<div class="m" style="margin:10px 0 4px">${t}</div>`;
- return `<div class="c"><h2>Substitutions</h2>${R('Pinch hit — '+bt+' (batting)')}<div class="row"><select id="ph-slot">${slots(Lb,G.bo?.[b]||0)}</select><select id="ph-new">${bench(b)}</select><button onclick="doSub('ph')">Pinch hit</button></div>
- ${R('Pinch run — '+bt)}<div class="row"><select id="pr-base">${bases}</select><select id="pr-new">${bench(b)}</select><button onclick="doSub('pr')">Pinch run</button></div>
- ${R('Defensive replacement — '+ft+' (fielding)')}<div class="row"><select id="dr-slot">${slots(Lf,-1)}</select><select id="dr-new">${bench(f)}</select><select id="dr-pos" style="flex:0 0 74px">${POS.map(p=>`<option>${p}</option>`).join('')}</select><button onclick="doSub('dr')">Replace</button></div>
- ${R('Relief pitcher — '+ft)}<div class="row"><select id="rp-new">${pit}</select><button onclick="doSub('rp')">Bring in</button></div><div class="m" style="margin-top:8px">${esc(status)}</div></div>`}
+ return `<div class="c"><h2>Substitutions</h2>${R('Pinch hit — '+bt+' (batting)')}<div class="row"><select id="ph-slot">${slots(Lb,G.bo?.[b]||0)}</select>${eyeB(`zoomSlot('ph-slot','${b}')`)}<select id="ph-new">${bench(b)}</select>${eyeB(`zoomSel('ph-new')`)}<button onclick="doSub('ph')">Pinch hit</button></div>
+ ${R('Pinch run — '+bt)}<div class="row"><select id="pr-base">${bases}</select><select id="pr-new">${bench(b)}</select>${eyeB(`zoomSel('pr-new')`)}<button onclick="doSub('pr')">Pinch run</button></div>
+ ${R('Defensive replacement — '+ft+' (fielding)')}<div class="row"><select id="dr-slot">${slots(Lf,-1)}</select>${eyeB(`zoomSlot('dr-slot','${f}')`)}<select id="dr-new">${bench(f)}</select>${eyeB(`zoomSel('dr-new')`)}<select id="dr-pos" style="flex:0 0 74px">${POS.map(p=>`<option>${p}</option>`).join('')}</select><button onclick="doSub('dr')">Replace</button></div>
+ ${R('Relief pitcher — '+ft)}<div class="row"><select id="rp-new">${pit}</select>${eyeB(`zoomSel('rp-new')`)}<button onclick="doSub('rp')">Bring in</button></div><button class="s" style="margin-top:10px" onclick="subBrowse=!subBrowse;render()">${subBrowse?'Hide':'Browse'} available players</button>${subBrowse?subList():''}<div class="m" style="margin-top:8px">${esc(status)}</div></div>`}
 let view='game',SEASON=null,tab='bat',sk='ops',SC=[];
 function track(){const d=G.away-G.home,L=d>0?'a':d<0?'h':'';if(!L)G.wc=null;else if(L!==(G.ll||''))G.wc={s:L,w:G.pit?.[L]||'',l:G.pit?.[L==='a'?'h':'a']||''};G.ll=L}
 function decisions(){const d=G.away-G.home;if(!d||!G.wc)return{};const W=G.wc.s,pl=G.pl?.[W]||[];let w=G.wc.w;
@@ -261,9 +285,9 @@ function seasonView(){
    return{name:p.name,gp:n(p,'gp'),ab,h,d,t,hr,rs:n(p,'rs'),rbi:n(p,'rbi'),bb,k:n(p,'k'),sb:n(p,'sb'),cs:n(p,'cs'),avg:ab?h/ab:0,obp,slg,ops:obp+slg}}).sort((x,y)=>y[sk]-x[sk]);
   body=tbl([['gp','G'],['ab','AB'],['h','H'],['d','2B'],['t','3B'],['hr','HR'],['rs','R'],['rbi','RBI'],['bb','BB'],['k','K'],['sb','SB'],['cs','CS'],['avg','AVG'],['obp','OBP'],['slg','SLG'],['ops','OPS']],R,{avg:f3,obp:f3,slg:f3,ops:f3})}
  else if(tab==='pit'){
-  const R=P.filter(p=>p.type!=='batter'&&n(p,'o')).map(p=>{const o=n(p,'o'),ip=o/3;return{name:p.name,gp:n(p,'gp'),w:n(p,'w'),l:n(p,'l'),sv:n(p,'sv'),o,h:n(p,'h'),r:n(p,'r'),bb:n(p,'bb'),k:n(p,'k'),ra9:n(p,'r')*9/ip,whip:(n(p,'h')+n(p,'bb'))/ip}});
+  const R=P.filter(p=>p.type!=='batter'&&n(p,'o')).map(p=>{const o=n(p,'o'),ip=o/3;return{name:p.name,gp:n(p,'gp'),w:n(p,'w'),l:n(p,'l'),sv:n(p,'sv'),bf:n(p,'bf'),o,h:n(p,'h'),r:n(p,'r'),bb:n(p,'bb'),k:n(p,'k'),ra9:n(p,'r')*9/ip,whip:(n(p,'h')+n(p,'bb'))/ip}});
   const asc=['ra9','whip'].includes(sk);R.sort((x,y)=>asc?x[sk]-y[sk]:y[sk]-x[sk]);
-  body=tbl([['gp','G'],['w','W'],['l','L'],['sv','SV'],['o','IP'],['h','H'],['r','R'],['bb','BB'],['k','K'],['ra9','ERA'],['whip','WHIP']],R,{o:ipf,ra9:f2,whip:f2})}
+  body=tbl([['gp','G'],['w','W'],['l','L'],['sv','SV'],['o','IP'],['bf','BF'],['h','H'],['r','R'],['bb','BB'],['k','K'],['ra9','ERA'],['whip','WHIP']],R,{o:ipf,ra9:f2,whip:f2})}
  else if(tab==='std'){
   const m={};S.games.forEach(g=>{for(const [t,f,a] of [[g.a,g.as,g.hs],[g.h,g.hs,g.as]]){const x=m[t]=m[t]||{w:0,l:0,tt:0,rs:0,ra:0};x.rs+=f;x.ra+=a;f>a?x.w++:f<a?x.l++:x.tt++}});
   const R=Object.entries(m).map(([t,x])=>({name:t,...x,pct:(x.w+x.l)?x.w/(x.w+x.l):0})).sort((x,y)=>(y[sk]??0)-(x[sk]??0));
@@ -285,7 +309,7 @@ async function evt(o){
  G.st=structuredClone(G.st||{});G.ln=structuredClone(G.ln||{a:{},h:{}});
  const inc=(id,f,n=1)=>{if(!cards[id])return;const x=G.st[id]=G.st[id]||{};x[f]=(x[f]||0)+n};
  for(const [f,n] of Object.entries(o.bs||{}))inc(bid,f,n);
- if(o.pa&&r)inc(bid,'rbi',r);if(po>0)inc(pid,'o',po);if(r)inc(pid,'r',r);
+ if(o.pa&&r)inc(bid,'rbi',r);if(po>0)inc(pid,'o',po);if(o.pa)inc(pid,'bf');if(r)inc(pid,'r',r);
  sc.forEach(id=>inc(id,'rs'));
  for(const [id,m] of Object.entries(o.rs||{}))for(const [f,n] of Object.entries(m))inc(id,f,n);
  G.ln[sd][inn]=(G.ln[sd][inn]||0)+r;G[top?'away':'home']+=r;
@@ -323,7 +347,7 @@ function tagUp(go){const t=G.tag;if(!t)return;if(!go){G.tag=null;sv();return}if(
  evt({nb,no:G.outs+(safe?0:1),sc,rs:safe&&li===2?{[t.b]:{ab:-1,sf:1,rbi:1}}:{},pa:false,t:`${nmOf(id)} ${safe?(li===2?'tags up and scores':'tags up and moves to third'):'is thrown out trying to tag up'}`,d:`d20: ${d} \u2014 running 1\u2013${x}, safe on ${x} or less`})}
 function tagPanel(){const t=G.tag,c=cards[t.id]||{},x=runX(c),mine=canRoll();
  return `<div class="c" style="border:2px solid var(--ac)"><h2>Fly ball \u2014 tag up?</h2><div class="m" style="margin-bottom:8px">${esc(c.name||'Runner')} is on ${t.li===2?'third':'second'} with fewer than two outs. ${mine?`Send him? A d20 roll of 1\u2013${x} is safe; anything higher is out.`:'Waiting for the batting team to decide.'}</div>${mine?`<div class="row"><button onclick="tagUp(true)">Send him</button><button class="s" onclick="tagUp(false)">Hold</button></div>`:''}</div>`}
-function runBtns(){const L=G.last,b=G.bases,o=G.outs;if((L&&!L.done)||L?.spin?.length||G.fix||G.tag||!canRoll())return '';
+function runBtns(){const L=G.last,b=G.bases,o=G.outs;if((L&&!L.done)||L?.spin?.length||G.fix||G.tag||tired()||!canRoll())return '';
  const li=b[2]?2:b[1]?1:b[0]?0:-1,bt=(on,fn,lb)=>`<button class="s" ${on?'':'disabled'} onclick="${fn}">${lb}</button>`;
  return `<div class="row ctl" style="margin-top:8px">${bt(li>=0,'stealAttempt()',li>=0?`Steal ${['2nd','3rd','home'][li]} (${esc(cards[b[li]]?.stealing||'E')})`:'Steal')}${bt(o<2&&(b[0]||b[1]),'bunt(0)','Sac bunt')}${bt(o<2&&b[2],'bunt(1)','Squeeze')}</div>`}
 function rec(k,r,inn,top){
@@ -333,7 +357,7 @@ function rec(k,r,inn,top){
  if(k==='WP'){const p0=G.st[G.pitcher]=G.st[G.pitcher]||{};p0.r=(p0.r||0)+r;SC.forEach(id=>{if(cards[id]){const q=G.st[id]=G.st[id]||{};q.rs=(q.rs||0)+1}});return}
  const hit=['1B','2B','3B','HR'].includes(k);if(hit)G.H[s]++;
  const b=G.st[G.batter]=G.st[G.batter]||{},p=G.st[G.pitcher]=G.st[G.pitcher]||{},inc=(o,f,n=1)=>{o[f]=(o[f]||0)+n};
- if(k!=='BB'&&k!=='SF')inc(b,'ab');if(hit){inc(b,'h');inc(p,'h')}if(k==='HR')inc(b,'hr');if(k==='2B')inc(b,'d');if(k==='3B')inc(b,'t');if(k==='SF')inc(b,'sf');if(k==='BB'){inc(b,'bb');inc(p,'bb')}
+ inc(p,'bf');if(k!=='BB'&&k!=='SF')inc(b,'ab');if(hit){inc(b,'h');inc(p,'h')}if(k==='HR')inc(b,'hr');if(k==='2B')inc(b,'d');if(k==='3B')inc(b,'t');if(k==='SF')inc(b,'sf');if(k==='BB'){inc(b,'bb');inc(p,'bb')}
  if(k==='K'){inc(b,'k');inc(p,'k')}if(['K','OUT','ADV','SF','FC'].includes(k))inc(p,'o');if(k==='DP')inc(p,'o',2);if(k==='LO')inc(p,'o',OA);if(!/^E/.test(k))inc(b,'rbi',r);if(/^E\d$/.test(k)){G.E=structuredClone(G.E||{a:0,h:0});G.E[top?'h':'a']++}inc(p,'r',r);SC.forEach(id=>{if(cards[id]){const q=G.st[id]=G.st[id]||{};q.rs=(q.rs||0)+1}})}
 function box(){
  const N=Math.max(9,G.inning),ln=G.ln||{a:{},h:{}},H=G.H||{a:0,h:0},E=G.E||{a:0,h:0},cols=[...Array(N).keys()].map(i=>i+1);
@@ -342,7 +366,7 @@ function box(){
  const bc=cards[G.batter],pc=cards[G.pitcher],bs=G.st?.[G.batter]||{},ps=G.st?.[G.pitcher]||{};
  const avg=bs.ab?(bs.h/bs.ab).toFixed(3).replace(/^0/,''):'.---',o=ps.o||0;
  return `<div class="c"><div class="bxw"><table class="bx"><tr><th></th>${cols.map(i=>`<th>${i}</th>`).join('')}<th class="t">R</th><th>H</th><th>E</th></tr>${row('a',G.awayName,G.away)}${row('h',G.homeName,G.home)}</table></div>
- <div class="row pl" style="margin-top:10px;align-items:flex-start"><div><div class="m">PITCHING${pc?.team?' · '+esc(pc.team):''}</div><b>${esc(pc?.name||'—')}</b><div class="m">${Math.floor(o/3)}.${o%3} IP · H ${ps.h||0} · R ${ps.r||0} · BB ${ps.bb||0} · K ${ps.k||0}</div></div>
+ <div class="row pl" style="margin-top:10px;align-items:flex-start"><div><div class="m">PITCHING${pc?.team?' · '+esc(pc.team):''}</div><b>${esc(pc?.name||'—')}</b><div class="m">${Math.floor(o/3)}.${o%3} IP · H ${ps.h||0} · R ${ps.r||0} · BB ${ps.bb||0} · K ${ps.k||0} · BF ${ps.bf||0}/${G.pitcher===G.sp?.[fside()]?35:6}</div></div>
  <div><div class="m">AT BAT${bc?.team?' · '+esc(bc.team):''}</div><b>${esc(bc?.name||'—')}</b><div class="m">${bs.h||0}-${bs.ab||0} · HR ${bs.hr||0} · RBI ${bs.rbi||0} · BB ${bs.bb||0} · K ${bs.k||0} · AVG ${avg}</div></div></div></div>`}
 function field(){
  const ln=n=>esc(String(n||'').split(' ').pop());
@@ -387,9 +411,9 @@ function render(){const A=$('#app');if(!G){return}
  A.innerHTML=`${nav()}${box()}<div class="c"><div class="sc"><div><small>${esc(G.awayName)}</small>${G.away}</div><div style="text-align:center"><small>${G.top?'▲ Top':'▼ Bot'} ${G.inning}</small>${G.outs} out</div><div style="text-align:right"><small>${esc(G.homeName)}</small>${G.home}</div></div>
  ${field()}
  <div class="row ctl" style="margin-top:8px"><button class="s" onclick="undo()" ${!G.fix&&((G.hist||[]).length||(L&&!L.done))?'':'disabled'}>↩ Undo play</button><button class="s" onclick="showFix=!showFix;render()">${showFix?'Hide':'Show'} corrections</button><button class="s" onclick="showSub=!showSub;render()">${showSub?'Hide':'Show'} subs</button></div>${showFix?`<div class="row ctl" style="margin-top:8px"><button class="s" onclick="adj('outs',1)">+Out</button><button class="s" onclick="adj('outs',-1)">−Out</button><button class="s" onclick="adjRun(1)">+Run</button><button class="s" onclick="adjRun(-1)">−Run</button><button class="s" onclick="adjH(1)">+Hit</button><button class="s" onclick="adjH(-1)">−Hit</button><button class="s" onclick="adjE(1)">+Error</button><button class="s" onclick="adjE(-1)">−Error</button><button class="s" onclick="flip();syncMatchup();sv()">End half</button></div>`:''}</div>
- ${G.tag?tagPanel():''}${showSub?subPanel():''}${G.fix?fixPanel():''}${L?.rp&&!G.fix?rpPanel():''}<div class="c"><h2>At-bat</h2><div class="m">${bn} batting #${(G.bo?.[G.top?'a':'h']||0)+1} in the order</div>
+ ${tiredPanel()}${G.tag?tagPanel():''}${showSub?subPanel():''}${G.fix?fixPanel():''}${L?.rp&&!G.fix?rpPanel():''}<div class="c"><h2>At-bat</h2><div class="m">${bn} batting #${(G.bo?.[G.top?'a':'h']||0)+1} in the order</div>
  <div class="imgs" style="margin-top:8px">${cimg(bc,G.batter)}${cimg(pc,G.pitcher)}</div>
- <div class="pr">${pr}</div><button class="big" style="margin-top:8px" onclick="roll()" ${spinning||!mine||G.fix||G.tag?'disabled':''}>${lbl}</button>${runBtns()}${L?.manual?'':bowl(L)}
+ <div class="pr">${pr}</div><button class="big" style="margin-top:8px" onclick="roll()" ${spinning||!mine||G.fix||G.tag||tired()?'disabled':''}>${lbl}</button>${runBtns()}${L?.manual?'':bowl(L)}
  ${L?`<div style="margin-top:10px">${!L.done?`<div class="m" style="margin-top:8px">${esc(L.b)} vs ${esc(L.p)}${L.row?` · column ${L.col} of the ${esc(L.card)} card, roll ${L.row}`:''}</div>`:`<div class="m" style="margin-top:8px">${L.manual?(L.note??'Entered manually'):`Used ${esc(L.card)} card (${esc(L.who)}), column ${L.col}, roll ${L.row}`}</div><div class="res pop">${esc(L.t)}</div><div>${esc(L.d)}${L.runs?` — ${L.runs} run${L.runs>1?'s':''} scored`:''}</div>`}</div>`:''}</div>
  <div class="c"><h2>Log</h2><div class="log">${G.log.map(x=>`<div>${esc(x)}</div>`).join('')||'<div>No plays yet.</div>'}</div></div>
  <div class="c"><h2>Add a card</h2><div class="row"><input id="cn" type="text" placeholder="Player name"><input id="cteam" type="text" placeholder="Team"></div>
