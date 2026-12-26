@@ -94,11 +94,12 @@ async function finish(d){const L=G.last;const m=L.raw?meaning(L.raw,d??10):{k:nu
  const pre=`${G.top?'▲':'▼'}${G.inning}`;if(!L.raw){G.last={...L,t:'(no card data)',d:'Enter the result yourself — this card has no data yet.',runs:0,done:true,spin:[],k:null};G.fix=true;await sv();return}
  const inn=G.inning,tp=G.top,sn=snap();const A0=m.k?applyAny(m.k,G.batter):{r:0,k:null},r=A0.r,ek=A0.k;rec(ek,r,inn,tp);if(ek){track();if(ek!=='WP')adv(tp?'a':'h')}
  G.tag=null;if((m.k==='YB'||m.k==='YC')&&sn.outs<2){const pb=sn.bases,li=pb[2]?2:pb[1]?1:-1;if(li>=1&&G.top===tp&&G.inning===inn&&G.bases[li]===pb[li])G.tag={id:pb[li],li,b:sn.batter}}
- const EFT={DP:'double play',FC:'fielder\u2019s choice',ADV:'runners advance',SF:'sacrifice fly',LO:'as many outs as possible'};if(['GA','GB','GC','YA','YB','YC','LO'].includes(m.k)&&EFT[ek])m.d=m.d+' \u2192 '+EFT[ek];
+ const EFT={DP:'double play',FC:'fielder\u2019s choice',ADV:'runners advance',SF:'sacrifice fly',LO:'as many outs as possible'};if(['GA','GB','GC','YA','YB','YC','LO'].includes(m.k)&&EFT[ek])m.d=m.d+' → '+EFT[ek];
+ G.rev=(L.cid&&ek)?{cid:L.cid,col:L.col,row:L.row,part:partIdx(L.raw,d??10),t:m.t,d:m.d,runs:r,outs:G.outs,keep:ek==='WP',side:tp?'a':'h',end:G.top!==tp||G.inning!==inn,nxt:nextHalfText(),bn:cards[G.batter]?.name||''}:null;
  G.last={...L,t:m.t,d:m.d,runs:r,done:true,spin:[],k:m.k,rp:false};
  G.log=[`${pre} ${L.b} vs ${L.p}: ${m.t||'?'}${r?` (${r} run${r>1?'s':''})`:''}`,...G.log].slice(0,40);G.hist=[...(G.hist||[]),sn].slice(-6);await sv()}
 async function roll(){
- const L0=G.last;if(busy||!canRoll()||L0?.spin?.length)return;const st=L0&&!L0.done?L0.stage:0;busy=true;
+ const L0=G.last;if(busy||G.rev||!canRoll()||L0?.spin?.length||(L0?.evt&&!L0.done))return;const st=L0&&!L0.done?L0.stage:0;busy=true;
  try{
  if(st===0){const b=cards[G.batter],p=cards[G.pitcher];if(!b||!p){status='Pick a batter and a pitcher first.';render();return}
   G.last={stage:0,spin:['w'],b:b.name,p:p.name,done:false};await sv();await sleep(1200);
@@ -106,7 +107,7 @@ async function roll(){
  else if(st===1){G.last={...L0,spin:['a','c']};await sv();await sleep(1200);
   const a=rd(),c=rd(),row=a+c,useB=L0.w<=3,col=useB?L0.w:L0.w-3,card=cards[useB?G.batter:G.pitcher];
   const raw=card?.cols?.[col]?.[row]??null,n=need20(raw);
-  G.last={...L0,a,c,row,col,raw,card:useB?'batter':'pitcher',who:card?.name,need20:n,stage:2,spin:[]};await sv();
+  G.last={...L0,a,c,row,col,raw,card:useB?'batter':'pitcher',cid:useB?G.batter:G.pitcher,who:card?.name,need20:n,stage:2,spin:[]};await sv();
   if(!n){await sleep(1000);await finish(null)}}
  else{G.last={...L0,spin:['d20']};await sv();await sleep(1200);
   const d=1+Math.floor(Math.random()*20);G.last={...G.last,d20:d,spin:[]};await sv();await sleep(1000);await finish(d)}
@@ -129,7 +130,7 @@ const SNAP=['inning','top','outs','away','home','bases','ln','H','E','st','log',
 function snap(){const o={};SNAP.forEach(k=>{o[k]=G[k]===undefined?null:structuredClone(G[k])});return o}
 function undo(){if(busy||G.last?.spin?.length)return;
  if(G.last&&!G.last.done){G.last=null;sv();return}
- const h=G.hist||[];if(!h.length)return;const o=h[h.length-1];SNAP.forEach(k=>{G[k]=o[k]});G.hist=h.slice(0,-1);G.last=null;G.fix=!o.ev;sv()}
+ const h=G.hist||[];if(!h.length)return;const o=h[h.length-1];SNAP.forEach(k=>{G[k]=o[k]});G.hist=h.slice(0,-1);G.last=null;G.rev=null;G.fix=!o.ev;sv()}
 function applyAny(k,nm){
  k=effOut(k);
  if(['K','OUT','1B','2B','3B','HR','BB','E1','E2','E3','WP'].includes(k))return{r:applyRes(k,nm),k};
@@ -149,6 +150,7 @@ function rpPanel(){const B=[['ADV','Runners advance'],['SF','Sac fly'],['DP','Do
 async function manual(k,l){if(!G.fix)return;const b=cards[G.batter],p=cards[G.pitcher];if(!b||!p){status='Pick a batter and a pitcher first.';render();return}
  const sn=snap(),pre=`${G.top?'▲':'▼'}${G.inning}`,inn=G.inning,tp=G.top,A=applyAny(k,G.batter),r=A.r;rec(A.k,r,inn,tp);track();adv(tp?'a':'h');if(A.k!==k)l='Out';
  G.fix=false;G.last={manual:true,done:true,stage:3,spin:[],t:l,d:'Entered manually',runs:r,b:b.name,p:p.name};
+ G.rev=(G.top!==tp||G.inning!==inn)?{cid:null,t:l,d:'Entered manually',runs:r,side:tp?'a':'h',end:true,nxt:nextHalfText(),bn:cards[G.batter]?.name||''}:null;
  G.log=[`${pre} ${b.name} vs ${p.name}: ${l} (entered)${r?` (${r} run${r>1?'s':''})`:''}`,...G.log].slice(0,40);G.hist=[...(G.hist||[]),sn].slice(-6);await sv()}
 function fixPanel(){const b=cards[G.batter]?.name||'Batter',p=cards[G.pitcher]?.name||'Pitcher';
  const B=[['1B','Single'],['2B','Double'],['3B','Triple'],['HR','Home run'],['BB','Walk'],['K','Strikeout'],['OUT','Out'],['ADV','Out, runners advance'],['SF','Sac fly'],['DP','Double play'],['FC','Fielder’s choice']];
@@ -177,16 +179,17 @@ function autoFill(s){const t=tm(s),all=roster(t,'batter').map(([id,c])=>({id,c,s
 function startGame(){for(const s of ['a','h']){const ids=(G.lineup?.[s]||[]).map(e=>e.id);
   if(ids.length!==9||ids.some(x=>!x)||new Set(ids).size!==9){status=`${tm(s)}: fill all 9 batting spots with different players.`;render();return}
   if(!G.pit?.[s]){status=`${tm(s)}: choose a starting pitcher.`;render();return}}
- Object.assign(G,{pl:{a:[G.pit.a],h:[G.pit.h]},ent:{},wc:null,ll:'',sp:{...G.pit},lu:structuredClone(G.lineup),used:['a','h'].flatMap(s=>[...G.lineup[s].map(e=>e.id),G.pit[s]]),phase:'play',bo:{a:0,h:0},inning:1,top:true,outs:0,away:0,home:0,bases:[null,null,null],log:[],last:null,ln:null,H:null,E:null,st:null,hist:[],fix:false});status='';syncMatchup();sv()}
+ Object.assign(G,{rev:null,pl:{a:[G.pit.a],h:[G.pit.h]},ent:{},wc:null,ll:'',sp:{...G.pit},lu:structuredClone(G.lineup),used:['a','h'].flatMap(s=>[...G.lineup[s].map(e=>e.id),G.pit[s]]),phase:'play',bo:{a:0,h:0},inning:1,top:true,outs:0,away:0,home:0,bases:[null,null,null],log:[],last:null,ln:null,H:null,E:null,st:null,hist:[],fix:false});status='';syncMatchup();sv()}
 function wrapT(t,n){const L=[];let c='';for(const w of String(t).split(' ')){if(c&&(c+' '+w).length>n){L.push(c);c=w}else c=c?c+' '+w:w}if(c)L.push(c);return L}
-function cardSvg(c){const lab=c.type==='pitcher'?['4','5','6']:['1','2','3'],x0=14,cw=97,lh=9.6,E=esc;
- const cellL=t=>String(t||'').split(/,\s*/).flatMap(p=>wrapT(p,17));let y=92;const rows=[];
+function cardSvg(c,hl){const lab=c.type==='pitcher'?['4','5','6']:['1','2','3'],x0=14,cw=97,lh=9.6,E=esc;
+ const cellL=t=>String(t||'').split(/,\s*/).flatMap((p,pi)=>wrapT(p,17).map(x=>({x,pi})));let y=92;const rows=[];
  for(let r=2;r<=12;r++){const cs=['1','2','3'].map(k=>cellL(c.cols?.[k]?.[r])),n=Math.max(1,...cs.map(x=>x.length)),h=Math.max(20,n*lh+8);rows.push([r,cs,y,h]);y+=h}
  const H=Math.round(y+10),role=c.type==='pitcher'?(c.role==='RP'?'pitcher \u00b7 relief':'pitcher \u00b7 starter'):(c.pos||'');
  let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 ${H}" font-family="Helvetica,Arial,sans-serif"><rect x="1" y="1" width="318" height="${H-2}" rx="7" fill="#fffdf6" stroke="#222" stroke-width="2"/><text x="14" y="28" font-size="16" font-weight="700" fill="#111">${E(String(c.name).toUpperCase())}</text><text x="306" y="26" font-size="10" text-anchor="end" fill="#333">${E(role)}</text><text x="14" y="54" font-size="11" font-weight="700" fill="#333">${E(String(c.team||'').toUpperCase())}</text>`;
  lab.forEach((l,i)=>{s+=`<rect x="${x0+i*cw}" y="68" width="${cw}" height="22" fill="#e3ddcc" stroke="#222"/><text x="${x0+i*cw+cw/2}" y="84" font-size="13" font-weight="700" text-anchor="middle" fill="#111">${l}</text>`});
  rows.forEach(([r,cs,y0,h],ri)=>{s+=`<rect x="${x0}" y="${y0}" width="${cw*3}" height="${h}" fill="${ri%2?'#f6f1e2':'#fffdf6'}"/>`;
-  cs.forEach((L,i)=>L.forEach((ln,j)=>{s+=`<text x="${x0+i*cw+4+(j?10:0)}" y="${y0+11+j*lh}" font-size="7.8" fill="#111">${j?'':`<tspan font-weight="700">${r}-</tspan> `}${E(ln)}</text>`}))});
+  if(hl&&hl.row===r)s+=`<rect x="${x0+(hl.col-1)*cw}" y="${y0}" width="${cw}" height="${h}" fill="#ffd54a" opacity=".65" stroke="#c77700" stroke-width="2.5"/>`;
+  cs.forEach((L,i)=>L.forEach((ln,j)=>{const hit=hl&&hl.row===r&&hl.col===i+1;s+=`<text x="${x0+i*cw+4+(j?10:0)}" y="${y0+11+j*lh}" font-size="7.8" fill="#111" opacity="${hit&&hl.part>=0&&ln.pi!==hl.part?.35:1}" font-weight="${hit&&ln.pi===hl.part?700:400}">${j?'':`<tspan font-weight="700">${r}-</tspan> `}${E(ln.x)}</text>`}))});
  for(let i=0;i<=3;i++)s+=`<line x1="${x0+i*cw}" y1="68" x2="${x0+i*cw}" y2="${y}" stroke="#222" stroke-width="1.5"/>`;
  return s+`<line x1="${x0}" y1="${y}" x2="${x0+cw*3}" y2="${y}" stroke="#222" stroke-width="1.5"/></svg>`}
 function zoomCard(id){const c=cards[id];if(!c)return;const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;background:#000c;z-index:50;overflow:auto;padding:12px';o.onclick=()=>o.remove();o.innerHTML=`<div style="max-width:440px;margin:auto">${cardSvg(c)}</div>`;document.body.appendChild(o)}
@@ -315,16 +318,29 @@ async function evt(o){
  G.ln[sd][inn]=(G.ln[sd][inn]||0)+r;G[top?'away':'home']+=r;
  G.bases=o.nb;G.outs=Math.min(o.no,3);if(G.outs>=3)flip();
  track();G.log=[`${top?'\u25b2':'\u25bc'}${inn} ${o.t}`,...G.log].slice(0,40);
- G.last={manual:true,note:'',done:true,stage:3,spin:[],t:o.t,d:o.d||'',runs:r};
+ G.last={manual:true,note:'',done:true,stage:3,spin:[],t:o.t,d:o.d||'',runs:r,...(o.show||{})};
  G.hist=[...(G.hist||[]),sn].slice(-6);G.tag=null;
  if(o.pa)adv(sd);else syncMatchup();
+ G.rev=end?{cid:null,t:o.t,d:o.d||'',runs:r,side:sd,end:true,nxt:nextHalfText(),bn:cards[G.batter]?.name||''}:null;
  await sv()}
-function stealAttempt(){const b=[...G.bases],li=b[2]?2:b[1]?1:b[0]?0:-1;if(li<0||!canRoll())return;
- const id=b[li],c=cards[id]||{},g=c.stealing||'E',need=(STL[g]||STL.E)[li],d=rdI(20),safe=d<=need,nb=[null,null,null],sc=[];
- for(let j=0;j<li;j++)if(b[j])nb[j+1]=b[j];
- if(safe){if(li===2)sc.push(id);else nb[li+1]=id}
- evt({nb,no:G.outs+(safe?0:1),sc,rs:{[id]:safe?{sb:1}:{cs:1}},pa:false,t:`${nmOf(id)} ${safe?'steals':'is caught stealing'} ${['second','third','home'][li]}`,d:`d20: ${d} \u2014 grade ${g}, safe on ${need} or less`})}
-function bunt(sq){if(!canRoll())return;const b=[...G.bases],o=G.outs,bat=G.batter,d1=rdI(6),d2=rdI(6),n=d1+d2;
+let confirmEv='',showOdds=false,evBusy=false,tagAsk=false;
+const pctRange=(a,b)=>{let t=0;for(let n=a;n<=b;n++)t+=(6-Math.abs(n-7))/36;return Math.round(t*100)};
+const SBT=[[2,3,'Batter safe at first; runners advance one base'],[4,8,'Batter out; runners advance one base'],[9,10,'Batter safe at first; lead runner out; others advance'],[11,11,'Batter pops out; runners hold'],[12,12,'Pops into a double play; batter and lead runner out']];
+const SQT=[[2,4,'Batter safe at first; runners advance one base'],[5,6,'Batter out at first; runners advance one base'],[7,7,'Batter pops out; runners hold'],[8,11,'Batter safe; runner from third thrown out; others advance'],[12,12,'Pops into a double play; batter and runner from third out']];
+function stealInfo(){const b=G.bases,li=b[2]?2:b[1]?1:b[0]?0:-1;if(li<0)return null;const id=b[li],c=cards[id]||{},g=c.stealing||'E';return{li,id,c,g,need:(STL[g]||STL.E)[li],base:['2nd','3rd','home'][li]}}
+async function rollShow(kind,title,vals){const keys=kind==='d20'?['d20']:['a','c'];
+ G.last={evt:kind,spin:keys,done:false,stage:0,b:title,p:'',need20:kind==='d20'};await sv();await sleep(1300);
+ G.last={...G.last,...vals,spin:[],stage:1};await sv();await sleep(1100)}
+function ask(k){if(evBusy||!canRoll())return;confirmEv=k;render()}
+function cancelAsk(){confirmEv='';render()}
+async function stealAttempt(){const S=stealInfo();if(!S||!canRoll()||evBusy)return;confirmEv='';evBusy=true;
+ try{const b=[...G.bases],{li,id,g,need}=S,d=rdI(20),safe=d<=need,nb=[null,null,null],sc=[];
+  for(let j=0;j<li;j++)if(b[j])nb[j+1]=b[j];
+  if(safe){if(li===2)sc.push(id);else nb[li+1]=id}
+  await rollShow('d20',`${nmOf(id)} \u2014 steal of ${['second','third','home'][li]}`,{d20:d});
+  await evt({nb,no:G.outs+(safe?0:1),sc,rs:{[id]:safe?{sb:1}:{cs:1}},pa:false,show:{evt:'d20',d20:d},t:`${nmOf(id)} ${safe?'steals':'is caught stealing'} ${['second','third','home'][li]}`,d:`d20: ${d} \u2014 grade ${g}, safe on ${need} or less`})}finally{evBusy=false}}
+async function bunt(sq){if(!canRoll()||evBusy)return;confirmEv='';evBusy=true;
+ try{const b=[...G.bases],o=G.outs,bat=G.batter,d1=rdI(6),d2=rdI(6),n=d1+d2;
  let nb,no=o,sc=[],bs={},t;const adv1=()=>[null,b[0],b[1]];
  if(!sq){const Lr=b[1]?1:0;
   if(n<=3){nb=[bat,b[0],b[1]];sc=b[2]?[b[2]]:[];t='batter safe at first, runners advance'}
@@ -338,18 +354,48 @@ function bunt(sq){if(!canRoll())return;const b=[...G.bases],o=G.outs,bat=G.batte
   else if(n===7){nb=[...b];no=o+1;bs={ab:1};t='batter pops out, runners hold'}
   else if(n<=11){nb=[bat,b[0],b[1]];no=o+1;bs={ab:1};t='batter safe, runner from third thrown out'}
   else{nb=[b[0],b[1],null];no=o+2;bs={ab:1};t='batter pops into a double play'}}
- evt({nb,no,sc,bs,pa:true,t:`${nmOf(bat)} ${sq?'squeeze bunt':'sacrifice bunt'}: ${t}`,d:`Dice: ${d1} + ${d2} = ${n}`})}
-function tagUp(go){const t=G.tag;if(!t)return;if(!go){G.tag=null;sv();return}if(!canRoll())return;
+ await rollShow('2d6',`${nmOf(bat)} \u2014 ${sq?'squeeze':'sacrifice'} bunt`,{a:d1,c:d2});
+ await evt({nb,no,sc,bs,pa:true,show:{evt:'2d6',a:d1,c:d2},t:`${nmOf(bat)} ${sq?'squeeze bunt':'sacrifice bunt'}: ${t}`,d:`Dice: ${d1} + ${d2} = ${n}`})}finally{evBusy=false}}
+async function tagUp(go){const t=G.tag;if(!t||evBusy)return;tagAsk=false;if(!go){G.tag=null;sv();return}if(!canRoll())return;
  const b=[...G.bases],li=t.li,id=b[li];if(!id||id!==t.id){G.tag=null;sv();return}
- const c=cards[id]||{},x=runX(c),d=rdI(20),safe=d<=x,nb=[null,null,null],sc=[];
- for(let j=0;j<li;j++)if(b[j])nb[j+1]=b[j];
- if(safe){if(li===2)sc.push(id);else nb[li+1]=id}
- evt({nb,no:G.outs+(safe?0:1),sc,rs:safe&&li===2?{[t.b]:{ab:-1,sf:1,rbi:1}}:{},pa:false,t:`${nmOf(id)} ${safe?(li===2?'tags up and scores':'tags up and moves to third'):'is thrown out trying to tag up'}`,d:`d20: ${d} \u2014 running 1\u2013${x}, safe on ${x} or less`})}
-function tagPanel(){const t=G.tag,c=cards[t.id]||{},x=runX(c),mine=canRoll();
- return `<div class="c" style="border:2px solid var(--ac)"><h2>Fly ball \u2014 tag up?</h2><div class="m" style="margin-bottom:8px">${esc(c.name||'Runner')} is on ${t.li===2?'third':'second'} with fewer than two outs. ${mine?`Send him? A d20 roll of 1\u2013${x} is safe; anything higher is out.`:'Waiting for the batting team to decide.'}</div>${mine?`<div class="row"><button onclick="tagUp(true)">Send him</button><button class="s" onclick="tagUp(false)">Hold</button></div>`:''}</div>`}
-function runBtns(){const L=G.last,b=G.bases,o=G.outs;if((L&&!L.done)||L?.spin?.length||G.fix||G.tag||tired()||!canRoll())return '';
- const li=b[2]?2:b[1]?1:b[0]?0:-1,bt=(on,fn,lb)=>`<button class="s" ${on?'':'disabled'} onclick="${fn}">${lb}</button>`;
- return `<div class="row ctl" style="margin-top:8px">${bt(li>=0,'stealAttempt()',li>=0?`Steal ${['2nd','3rd','home'][li]} (${esc(cards[b[li]]?.stealing||'E')})`:'Steal')}${bt(o<2&&(b[0]||b[1]),'bunt(0)','Sac bunt')}${bt(o<2&&b[2],'bunt(1)','Squeeze')}</div>`}
+ evBusy=true;
+ try{const c=cards[id]||{},x=runX(c),d=rdI(20),safe=d<=x,nb=[null,null,null],sc=[];
+  for(let j=0;j<li;j++)if(b[j])nb[j+1]=b[j];
+  if(safe){if(li===2)sc.push(id);else nb[li+1]=id}
+  await rollShow('d20',`${nmOf(id)} \u2014 tagging up`,{d20:d});
+  await evt({nb,no:G.outs+(safe?0:1),sc,rs:safe&&li===2?{[t.b]:{ab:-1,sf:1,rbi:1}}:{},pa:false,show:{evt:'d20',d20:d},t:`${nmOf(id)} ${safe?(li===2?'tags up and scores':'tags up and moves to third'):'is thrown out trying to tag up'}`,d:`d20: ${d} \u2014 running 1\u2013${x}, safe on ${x} or less`})}finally{evBusy=false}}
+function ord(n){const t=['th','st','nd','rd'],v=n%100;return n+(t[(v-20)%10]||t[v]||t[0])}
+function nextHalfText(){return `${G.top?'top':'bottom'} of the ${ord(G.inning)}`}
+function partIdx(raw,d){const ps=String(raw||'').split(/,\s*/);if(ps.length<2||!parseSegs(raw).length)return -1;
+ for(let i=0;i<ps.length;i++){const p=ps[i];let m=p.match(/^(.*?)\s+(\d{1,2})(?:\s*[-\u2013]\s*(\d{1,2}))?$/),a,b;
+  if(m){a=+m[2];b=m[3]?+m[3]:a}else if(m=p.match(/^(\d{1,2})(?:\s*[-\u2013]\s*(\d{1,2}))?\s+(.*)$/)){a=+m[1];b=m[2]?+m[2]:a}else continue;
+  if(d>=a&&d<=b)return i}return -1}
+const canRev=()=>{const R=G.rev;if(!R)return false;const o=R.side==='a'?G.awayId:G.homeId;return !o||o===myId};
+function contRev(){if(!G.rev||!canRev()||G.tag)return;G.rev=null;sv()}
+function revPanel(){const R=G.rev;if(!R)return '';const c=R.cid?cards[R.cid]:null,mine=canRev();
+ const face=c?`<div class="m" style="margin-top:6px">${esc(c.name)} \u2014 ${c.type==='pitcher'?'pitcher':'batter'} card (tap to enlarge)</div><div class="cardface" style="max-width:400px;margin:6px auto" onclick="zoomCard('${esc(R.cid)}')">${cardSvg(c,{col:+R.col,row:R.row,part:R.part})}</div>`:'';
+ const outs=R.end?'':`<div class="m">${R.outs} out${R.outs===1?'':'s'}</div>`,nx=R.end?`Continue to the ${R.nxt}`:R.keep?'Same batter stays up':`Next batter: ${esc(R.bn)}`;
+ return `<div class="c" style="border:2px solid var(--ac)"><h2>${R.end?'End of half-inning':'At-bat result'}</h2>${R.end?'<div style="font-weight:700;font-size:17px;color:#c0392b">THREE OUTS \u2014 that ends the half-inning</div>':''}${face}<div class="res" style="margin-top:6px">${esc(R.t)}</div><div>${esc(R.d||'')}${R.runs?` \u2014 ${R.runs} run${R.runs>1?'s':''} scored`:''}</div>${outs}<button class="big" style="margin-top:10px" onclick="contRev()" ${mine&&!G.tag?'':'disabled'}>${nx} \u25b6</button>${!mine?'<div class="m" style="margin-top:6px">Waiting for the batting team to continue.</div>':G.tag?'<div class="m" style="margin-top:6px">Decide on the tag-up first.</div>':''}</div>`}
+function tagPanel(){const t=G.tag,c=cards[t.id]||{},x=runX(c),info=`${esc(c.name||'Runner')} is on ${t.li===2?'third':'second'} with fewer than two outs.`,rolling=!!G.last?.spin?.length;let txt,btns='';
+ if(!canRoll())txt=`${info} Waiting for the batting team to decide.`;
+ else if(rolling)txt=`${info} Rolling\u2026`;
+ else if(tagAsk){txt=`${info} <b>Confirm:</b> send him? A d20 roll of 1\u2013${x} is safe (${x*5}%); higher is out.`;btns=`<div class="row"><button onclick="tagUp(true)">Yes, send him</button><button class="s" onclick="tagAsk=false;render()">Back</button></div>`}
+ else{txt=`${info} Send him? Safe on a d20 roll of 1\u2013${x} (${x*5}%).`;btns=`<div class="row"><button onclick="tagAsk=true;render()">Send him (1\u2013${x})</button><button class="s" onclick="tagUp(false)">Hold</button></div>`}
+ return `<div class="c" style="border:2px solid var(--ac)"><h2>Fly ball \u2014 tag up?</h2><div class="m" style="margin-bottom:8px">${txt}</div>${btns}</div>`}
+function oddsPanel(S,can){const row=(a,b,t)=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${a===b?a:a+'\u2013'+b}</b> \u00b7 ${pctRange(a,b)}% \u00b7 ${t}</div>`;
+ let h='<div class="c" style="margin:10px 0 0;padding:10px;font-size:14px">';
+ if(can[0])h+=`<div class="m">Steal ${S.base} \u2014 ${esc(S.c.name||'runner')}, grade ${esc(S.g)}</div><div style="padding:3px 0">d20: <b>safe on 1\u2013${S.need}</b> (${S.need*5}%); out on ${S.need+1}\u201320. Runners behind advance one base either way.</div>`;
+ if(can[1])h+=`<div class="m" style="margin-top:8px">Sacrifice bunt \u2014 two dice</div>${SBT.map(x=>row(...x)).join('')}`;
+ if(can[2])h+=`<div class="m" style="margin-top:8px">Squeeze bunt \u2014 two dice</div>${SQT.map(x=>row(...x)).join('')}`;
+ if(!can.some(Boolean))h+='<div class="m">Nothing available right now \u2014 you need a runner on base.</div>';
+ return h+'<div class="m" style="margin-top:8px">Sacrifice flies: when a fly ball leaves your lead runner holding on second or third, you\u2019ll be asked whether to send him, with his running range shown.</div></div>'}
+function runBtns(){const L=G.last,b=G.bases,o=G.outs;if((L&&!L.done)||L?.spin?.length||G.fix||G.tag||G.rev||tired()||!canRoll()||evBusy){confirmEv='';return ''}
+ const S=stealInfo(),can=[!!S,o<2&&!!(b[0]||b[1]),o<2&&!!b[2]],ix=['steal','b0','b1'].indexOf(confirmEv);
+ if(confirmEv&&!can[ix])confirmEv='';
+ if(confirmEv){const txt={steal:S?`steal ${S.base} with ${esc(S.c.name||'the runner')}? d20, safe on 1\u2013${S.need}.`:'',b0:'sacrifice bunt? Two dice, 2\u201312.',b1:'squeeze bunt? Two dice, 2\u201312.'}[confirmEv],go={steal:'stealAttempt()',b0:'bunt(0)',b1:'bunt(1)'}[confirmEv];
+  return `<div class="m" style="margin-top:10px;font-weight:600">Confirm: ${txt}</div><div class="row" style="margin-top:6px"><button onclick="${go}">Yes, do it</button><button class="s" onclick="cancelAsk()">Cancel</button></div>`}
+ const bt=(on,k,lb)=>`<button class="s" ${on?'':'disabled'} onclick="ask('${k}')">${lb}</button>`;
+ return `<div class="row ctl" style="margin-top:8px">${bt(can[0],'steal',S?`Steal ${S.base} (${esc(S.g)} \u00b7 1\u2013${S.need})`:'Steal')}${bt(can[1],'b0','Sac bunt')}${bt(can[2],'b1','Squeeze')}<button class="s" style="flex:0 0 42px;padding:6px" onclick="showOdds=!showOdds;render()">&#128065;</button></div>${showOdds?oddsPanel(S,can):''}`}
 function rec(k,r,inn,top){
  if(!k)return;
  G.ln=structuredClone(G.ln||{a:{},h:{}});G.H=structuredClone(G.H||{a:0,h:0});G.st=structuredClone(G.st||{});
@@ -393,6 +439,7 @@ function d20Face(n){return `<svg viewBox="0 0 10 10" width="46" height="46"><pol
 setInterval(()=>document.querySelectorAll('.tum').forEach(e=>{e.innerHTML=e.dataset.c==='d'?d20Face(1+Math.floor(Math.random()*20)):dFace(rd(),e.dataset.c)}),110);
 function bowl(L){L=L||{};const sp=L.spin||[];
  const S=[['w','w','white'],['a','r','red'],['c','r','red']];if(L.need20||L.d20!=null||sp.includes('d20'))S.push(['d20','d','d20']);
+ if(L.evt==='d20'){S.length=0;S.push(['d20','d','d20'])}else if(L.evt==='2d6'){S.length=0;S.push(['a','r','red'],['c','r','red'])}
  const dice=S.map(([k,c],i)=>{const x=S.length>1?31+i/(S.length-1)*38:50,v=L[k],dx=(x-50)/19,sty=`left:${x}%;bottom:${Math.round(18+20*dx*dx)}px;`;
   if(sp.includes(k))return `<div class="dc tum" data-c="${c}" style="${sty}">${c==='d'?d20Face(7):dFace(5,c)}</div>`;
   if(v==null)return `<div class="dc ghost" style="${sty}"><svg viewBox="0 0 10 10" width="46" height="46"><rect x=".6" y=".6" width="8.8" height="8.8" rx="1.8" fill="none" stroke="currentColor" stroke-width=".4" stroke-dasharray="1 .8"/></svg></div>`;
@@ -407,14 +454,14 @@ function render(){const A=$('#app');if(!G){return}
  const bc=cards[G.batter],pc=cards[G.pitcher],L=G.last;
  const spinning=!!(L&&L.spin&&L.spin.length),live=!!(L&&!L.done),st=live?L.stage:0,mine=canRoll(),bn=esc(G.top?G.awayName:G.homeName);
  const lbl=spinning?'Rolling…':st===0?'🎲 Roll the white die':st===1?'🎲 Roll the red dice':'🎲 Roll the d20';
- const pr=spinning?'':mine?(st===0?'Your at-bat — tap to roll the white die.':st===1?'Now roll the two red dice.':'This one needs the d20 — roll it!'):`Waiting for ${bn} to roll…`;
+ const pr=G.rev?'Read the result above, then tap Continue.':spinning?'':mine?(st===0?'Your at-bat — tap to roll the white die.':st===1?'Now roll the two red dice.':'This one needs the d20 — roll it!'):`Waiting for ${bn} to roll…`;
  A.innerHTML=`${nav()}${box()}<div class="c"><div class="sc"><div><small>${esc(G.awayName)}</small>${G.away}</div><div style="text-align:center"><small>${G.top?'▲ Top':'▼ Bot'} ${G.inning}</small>${G.outs} out</div><div style="text-align:right"><small>${esc(G.homeName)}</small>${G.home}</div></div>
  ${field()}
  <div class="row ctl" style="margin-top:8px"><button class="s" onclick="undo()" ${!G.fix&&((G.hist||[]).length||(L&&!L.done))?'':'disabled'}>↩ Undo play</button><button class="s" onclick="showFix=!showFix;render()">${showFix?'Hide':'Show'} corrections</button><button class="s" onclick="showSub=!showSub;render()">${showSub?'Hide':'Show'} subs</button></div>${showFix?`<div class="row ctl" style="margin-top:8px"><button class="s" onclick="adj('outs',1)">+Out</button><button class="s" onclick="adj('outs',-1)">−Out</button><button class="s" onclick="adjRun(1)">+Run</button><button class="s" onclick="adjRun(-1)">−Run</button><button class="s" onclick="adjH(1)">+Hit</button><button class="s" onclick="adjH(-1)">−Hit</button><button class="s" onclick="adjE(1)">+Error</button><button class="s" onclick="adjE(-1)">−Error</button><button class="s" onclick="flip();syncMatchup();sv()">End half</button></div>`:''}</div>
- ${tiredPanel()}${G.tag?tagPanel():''}${showSub?subPanel():''}${G.fix?fixPanel():''}${L?.rp&&!G.fix?rpPanel():''}<div class="c"><h2>At-bat</h2><div class="m">${bn} batting #${(G.bo?.[G.top?'a':'h']||0)+1} in the order</div>
- <div class="imgs" style="margin-top:8px">${cimg(bc,G.batter)}${cimg(pc,G.pitcher)}</div>
- <div class="pr">${pr}</div><button class="big" style="margin-top:8px" onclick="roll()" ${spinning||!mine||G.fix||G.tag||tired()?'disabled':''}>${lbl}</button>${runBtns()}${L?.manual?'':bowl(L)}
- ${L?`<div style="margin-top:10px">${!L.done?`<div class="m" style="margin-top:8px">${esc(L.b)} vs ${esc(L.p)}${L.row?` · column ${L.col} of the ${esc(L.card)} card, roll ${L.row}`:''}</div>`:`<div class="m" style="margin-top:8px">${L.manual?(L.note??'Entered manually'):`Used ${esc(L.card)} card (${esc(L.who)}), column ${L.col}, roll ${L.row}`}</div><div class="res pop">${esc(L.t)}</div><div>${esc(L.d)}${L.runs?` — ${L.runs} run${L.runs>1?'s':''} scored`:''}</div>`}</div>`:''}</div>
+ ${revPanel()}${tiredPanel()}${G.tag?tagPanel():''}${showSub?subPanel():''}${G.fix?fixPanel():''}${L?.rp&&!G.fix?rpPanel():''}<div class="c"><h2>At-bat</h2><div class="m">${bn} batting #${(G.bo?.[G.top?'a':'h']||0)+1} in the order</div>
+ <div class="imgs" style="margin-top:8px">${G.rev?'':cimg(bc,G.batter)+cimg(pc,G.pitcher)}</div>
+ <div class="pr">${pr}</div><button class="big" style="margin-top:8px" onclick="roll()" ${spinning||!mine||G.fix||G.tag||G.rev||tired()||(L&&L.evt&&!L.done)?'disabled':''}>${lbl}</button>${runBtns()}${L?.manual&&!L.evt?'':bowl(L)}
+ ${L?`<div style="margin-top:10px">${!L.done?`<div class="m" style="margin-top:8px">${L.evt?esc(L.b):esc(L.b)+' vs '+esc(L.p)}${L.row?` · column ${L.col} of the ${esc(L.card)} card, roll ${L.row}`:''}</div>`:`<div class="m" style="margin-top:8px">${L.manual?(L.note??'Entered manually'):`Used ${esc(L.card)} card (${esc(L.who)}), column ${L.col}, roll ${L.row}`}</div><div class="res pop">${esc(L.t)}</div><div>${esc(L.d)}${L.runs?` — ${L.runs} run${L.runs>1?'s':''} scored`:''}</div>`}</div>`:''}</div>
  <div class="c"><h2>Log</h2><div class="log">${G.log.map(x=>`<div>${esc(x)}</div>`).join('')||'<div>No plays yet.</div>'}</div></div>
  <div class="c"><h2>Add a card</h2><div class="row"><input id="cn" type="text" placeholder="Player name"><input id="cteam" type="text" placeholder="Team"></div>
  <div class="row" style="margin-top:8px"><select id="ct"><option value="batter">Batter card</option><option value="pitcher">Pitcher card</option></select><input id="cf" type="file" accept="image/*"></div>
